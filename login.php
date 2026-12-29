@@ -15,6 +15,35 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+$input = json_decode(file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    $input = $_POST;
+}
+
+// دعم أكثر من اسم حقل حتى يتوافق مع واجهة التطبيق
+$identifier = trim($input['email'] ?? $input['account'] ?? $input['phone'] ?? $input['username'] ?? '');
+$password   = $input['password'] ?? '';
+
+if ($identifier === '' || $password === '') {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'message' => 'Credentials are required']);
+    exit;
+}
+
+// حساب تجريبي مؤقت للاختبار فقط
+$demoAccount  = '1234567';
+$demoPassword = 'DemoPassword123';
+
+if ($identifier === $demoAccount && $password === $demoPassword) {
+    echo json_encode([
+        'ok' => true,
+        'user_id' => 999,
+        'name' => 'Demo User',
+        'token' => 'demo-session-token'
+    ]);
+    exit;
+}
+
 $host = getenv('DB_HOST') ?: 'fdb1028.awardspace.net';
 $db   = getenv('DB_NAME') ?: '4808565_ipjks';
 $user = getenv('DB_USER') ?: '4808565_ipjks';
@@ -28,20 +57,6 @@ if ($conn->connect_error) {
 }
 $conn->set_charset('utf8mb4');
 
-$input = json_decode(file_get_contents('php://input'), true);
-if (!is_array($input)) {
-    $input = $_POST;
-}
-
-$email = trim($input['email'] ?? '');
-$password = $input['password'] ?? '';
-
-if ($email === '' || $password === '') {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'message' => 'Email and password are required']);
-    exit;
-}
-
 $stmt = $conn->prepare('SELECT id, password_hash FROM users WHERE email = ? LIMIT 1');
 if (!$stmt) {
     http_response_code(500);
@@ -49,7 +64,7 @@ if (!$stmt) {
     exit;
 }
 
-$stmt->bind_param('s', $email);
+$stmt->bind_param('s', $identifier);
 $stmt->execute();
 $result = $stmt->get_result();
 $userRow = $result->fetch_assoc();
