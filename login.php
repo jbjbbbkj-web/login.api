@@ -1,7 +1,10 @@
 <?php
 // ==========================================
-// login.php - API تسجيل الدخول (محدث لقاعدة 4808565_ipjks)
+// login.php - API تسجيل الدخول (مع تشخيص الأخطاء مؤقتاً)
 // ==========================================
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
 header("Content-Type: application/json; charset=utf-8");
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
@@ -16,9 +19,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-error_reporting(0);
-ini_set('display_errors', 0);
-
 // ==================== إعدادات قاعدة البيانات ====================
 $host   = getenv('DB_HOST') ?: "fdb1028.awardspace.net";
 $dbname = getenv('DB_NAME') ?: "4808565_ipjks";
@@ -26,11 +26,16 @@ $dbuser = getenv('DB_USER') ?: "4808565_ipjks";
 $dbpass = getenv('DB_PASS') ?: "Aa12345678##";
 
 // ==================== الاتصال بقاعدة البيانات ====================
+mysqli_report(MYSQLI_REPORT_OFF);
 $conn = @new mysqli($host, $dbuser, $dbpass, $dbname);
 
 if ($conn->connect_error) {
     http_response_code(500);
-    echo json_encode(["success" => false, "message" => "خطأ في الاتصال بقاعدة البيانات"], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        "success" => false,
+        "message" => "خطأ في الاتصال بقاعدة البيانات",
+        "debug"   => $conn->connect_error
+    ], JSON_UNESCAPED_UNICODE);
     exit();
 }
 
@@ -53,7 +58,7 @@ $app_version = trim((string)($input['app_version'] ?? '3.0'));
 // ==========================================================
 // ⚡ 1. نظام التحقق من التحديث الإجباري
 // ==========================================================
-$settings_query = $conn->query("SELECT disabled_version FROM app_settings LIMIT 1");
+$settings_query = @$conn->query("SELECT disabled_version FROM app_settings LIMIT 1");
 if ($settings_query && $settings_query->num_rows > 0) {
     $settings = $settings_query->fetch_assoc();
     $disabled_ver = trim($settings['disabled_version'] ?? '');
@@ -83,7 +88,10 @@ if (isset($_GET['check_update']) || !empty($input['check_update'])) {
 $account = ltrim($account, '0');
 
 if ($account === '' || $password === '') {
-    echo json_encode(["success" => false, "message" => "رقم الحساب وكلمة المرور مطلوبان"], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        "success" => false,
+        "message" => "رقم الحساب وكلمة المرور مطلوبان"
+    ], JSON_UNESCAPED_UNICODE);
     $conn->close();
     exit();
 }
@@ -91,7 +99,11 @@ if ($account === '' || $password === '') {
 // ==================== جلب بيانات المستخدم ====================
 $stmt = $conn->prepare("SELECT * FROM users WHERE account_number = ? LIMIT 1");
 if (!$stmt) {
-    echo json_encode(["success" => false, "message" => "خطأ في الخادم (الجدول غير موجود)"], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        "success" => false,
+        "message" => "خطأ في الخادم (الجدول غير موجود)",
+        "debug"   => $conn->error
+    ], JSON_UNESCAPED_UNICODE);
     $conn->close();
     exit();
 }
@@ -101,7 +113,10 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 if (!$result || $result->num_rows === 0) {
-    echo json_encode(["success" => false, "message" => "Invalid Source. Please contact Customer Care"], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        "success" => false,
+        "message" => "Invalid Source. Please contact Customer Care"
+    ], JSON_UNESCAPED_UNICODE);
     $stmt->close();
     $conn->close();
     exit();
@@ -119,7 +134,10 @@ $banned_words = [
 ];
 
 if (in_array($user_status, $banned_words)) {
-    echo json_encode(["success" => false, "message" => "عذراً:تُـــم حظٌـــر حًسًــــآبك يــــّرجَى تُــوُآصـــلَ مِــع مِــــطوُره يـــــــّوُزر:_@Black_RPO."], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        "success" => false,
+        "message" => "عذراً:تُـــم حظٌـــر حًسًــــآبك يــــّرجَى تُــوُآصـــلَ مِــع مِــــطوُره يـــــــّوُزر:_@Black_RPO."
+    ], JSON_UNESCAPED_UNICODE);
     $conn->close();
     exit();
 }
@@ -133,32 +151,42 @@ if (strlen($stored_pass) === 32 && ctype_xdigit($stored_pass)) {
     if ($passwordOk) {
         $newHash = password_hash($password, PASSWORD_DEFAULT);
         $up = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
-        $up->bind_param("si", $newHash, $user['id']);
-        $up->execute();
-        $up->close();
+        if ($up) {
+            $up->bind_param("si", $newHash, $user['id']);
+            $up->execute();
+            $up->close();
+        }
     }
 } else {
     $passwordOk = password_verify($password, $stored_pass);
 }
 
 if (!$passwordOk) {
-    echo json_encode(["success" => false, "message" => "خطأ في رقم الحساب او كلمة المرور في حالة نسيان كلمة المرور، بإمكانك تغييرها دون الاتصال بمركز خدمات العملاء وبدون زيارة الفرع الرجاء الضغط على لا تستطيع تسجيل الدخول؟ واستخدام إحدى الخيارات المتاحة تأكد من تحديث التطبيق للاستفادة من هذه الخدمات."], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        "success" => false,
+        "message" => "خطأ في رقم الحساب او كلمة المرور في حالة نسيان كلمة المرور، بإمكانك تغييرها دون الاتصال بمركز خدمات العملاء وبدون زيارة الفرع الرجاء الضغط على لا تستطيع تسجيل الدخول؟ واستخدام إحدى الخيارات المتاحة تأكد من تحديث التطبيق للاستفادة من هذه الخدمات."
+    ], JSON_UNESCAPED_UNICODE);
     $conn->close();
     exit();
 }
 
 // ==================== التحقق من الجهاز ====================
 if (!empty($user['device_id']) && $user['device_id'] !== $device_id && $device_id !== '') {
-    echo json_encode(["success" => false, "message" => "عذراً، هذا الحساب مرتبط بجهاز آخر ارجع لجهازك السابق او بلغ الادارة"], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        "success" => false,
+        "message" => "عذراً، هذا الحساب مرتبط بجهاز آخر ارجع لجهازك السابق او بلغ الادارة"
+    ], JSON_UNESCAPED_UNICODE);
     $conn->close();
     exit();
 }
 
 if (empty($user['device_id']) && $device_id !== '') {
     $up = $conn->prepare("UPDATE users SET device_id = ? WHERE id = ?");
-    $up->bind_param("si", $device_id, $user['id']);
-    $up->execute();
-    $up->close();
+    if ($up) {
+        $up->bind_param("si", $device_id, $user['id']);
+        $up->execute();
+        $up->close();
+    }
 }
 
 // ==================== تجهيز الاسم ====================
