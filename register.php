@@ -103,124 +103,6 @@ function ensureWelcomeMessageTable(PDO $pdo): void
     ");
 }
 
-function ensurePendingRegistrationsTable(PDO $pdo): void
-{
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS pending_registrations (
-            id SERIAL PRIMARY KEY,
-            username VARCHAR(100) UNIQUE NOT NULL,
-            email VARCHAR(255) NOT NULL,
-            password_hash VARCHAR(255) NOT NULL,
-            plain_password VARCHAR(255) NOT NULL,
-            otp_code VARCHAR(6) NOT NULL,
-            expires_at TIMESTAMP NOT NULL,
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-    ");
-}
-
-function generateOtpCode(): string
-{
-    return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-}
-
-function sendViaResend(string $toEmail, string $username, string $otp, string $apiKey, string $fromEmail): bool
-{
-    $payload = json_encode([
-        'from'    => "دولة ماكس <{$fromEmail}>",
-        'to'      => [$toEmail],
-        'subject' => 'دولة ماكس انشاء حساب جديد',
-        'text'    => "مرحباً {$username}\n\nرمز التحقق لتأكيد إنشاء الحساب هو: {$otp}\nصالح لمدة 10 دقائق.",
-    ], JSON_UNESCAPED_UNICODE);
-
-    $ch = curl_init('https://api.resend.com/emails');
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER     => [
-            'Authorization: Bearer ' . $apiKey,
-            'Content-Type: application/json',
-        ],
-        CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_TIMEOUT        => 15,
-    ]);
-
-    $response = curl_exec($ch);
-    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlErr  = curl_error($ch);
-    curl_close($ch);
-
-    if ($curlErr !== '' || $response === false) {
-        error_log("Resend cURL error: " . $curlErr);
-        return false;
-    }
-    if ($httpCode < 200 || $httpCode >= 300) {
-        error_log("Resend HTTP {$httpCode}: " . $response);
-        return false;
-    }
-    return true;
-}
-
-function sendViaBrevo(string $toEmail, string $username, string $otp, string $apiKey, string $fromEmail): bool
-{
-    $payload = json_encode([
-        'sender'      => ['name' => 'دولة ماكس', 'email' => $fromEmail],
-        'to'          => [['email' => $toEmail, 'name' => $username]],
-        'subject'     => 'دولة ماكس انشاء حساب جديد',
-        'textContent' => "مرحباً {$username}\n\nرمز التحقق لتأكيد إنشاء الحساب هو: {$otp}\nصالح لمدة 10 دقائق.",
-    ], JSON_UNESCAPED_UNICODE);
-
-    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER     => [
-            'api-key: ' . $apiKey,
-            'Content-Type: application/json',
-        ],
-        CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_TIMEOUT        => 15,
-    ]);
-
-    $response = curl_exec($ch);
-    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlErr  = curl_error($ch);
-    curl_close($ch);
-
-    if ($curlErr !== '' || $response === false) {
-        error_log("Brevo cURL error: " . $curlErr);
-        return false;
-    }
-    if ($httpCode < 200 || $httpCode >= 300) {
-        error_log("Brevo HTTP {$httpCode}: " . $response);
-        return false;
-    }
-    return true;
-}
-
-function sendOtpEmail(string $toEmail, string $username, string $otp): bool
-{
-    $resendKey = trim((string)(getenv('RESEND_API_KEY') ?: ''));
-    $brevoKey  = trim((string)(getenv('BREVO_API_KEY') ?: ''));
-    $fromEmail = trim((string)(getenv('MAIL_FROM') ?: ''));
-
-    if ($resendKey !== '') {
-        $sender = $fromEmail !== '' ? $fromEmail : 'onboarding@resend.dev';
-        return sendViaResend($toEmail, $username, $otp, $resendKey, $sender);
-    }
-
-    if ($brevoKey !== '') {
-        $sender = $fromEmail !== '' ? $fromEmail : 'no-reply@mekapro.local';
-        return sendViaBrevo($toEmail, $username, $otp, $brevoKey, $sender);
-    }
-
-    $sender = $fromEmail !== '' ? $fromEmail : 'no-reply@mekapro.local';
-    $subject = 'دولة ماكس انشاء حساب جديد';
-    $body = "مرحباً {$username}\n\nرمز التحقق لتأكيد إنشاء الحساب هو: {$otp}\nصالح لمدة 10 دقائق.";
-    $headers = "From: {$sender}\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    return @mail($toEmail, $subject, $body, $headers);
-}
-
 function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameColumn, ?string $balanceCol): ?array
 {
     $deviceCols = detectDeviceColumns($columns);
@@ -277,8 +159,6 @@ $allowedActions = [
     'register',
     'admin_create_user',
     'send_otp',
-    'resend_otp',
-    'verify_otp',
     'admin_login',
     'admin_logout',
     'admin_stats',
@@ -294,14 +174,12 @@ $allowedActions = [
     'update_welcome_message',
     'get_welcome_message',
 ];
-$action = strtolower(trim((string)($data['action'] ?? 'send_otp')));
+$action = strtolower(trim((string)($data['action'] ?? 'register')));
 if (!in_array($action, $allowedActions, true)) {
-    $action = 'send_otp';
+    $action = 'register';
 }
 
 try {
-    ensurePendingRegistrationsTable($pdo);
-
     $columns = getUsersColumns($pdo);
     $balanceCol = detectBalanceColumn($columns);
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
@@ -865,30 +743,14 @@ try {
         exit;
     }
 
-    if ($action === 'send_otp' || $action === 'resend_otp') {
+    // ===== إنشاء حساب مباشر بدون بريد إلكتروني ولا OTP =====
+    if ($action === 'register' || $action === 'send_otp') {
         $username = trim((string)($data['username'] ?? ''));
         $password = (string)($data['password'] ?? '');
-        $email = trim((string)($data['email'] ?? ''));
 
-        if ($action === 'resend_otp' && ($username === '' || $password === '') && $email !== '') {
-            $pStmt = $pdo->prepare("SELECT username, plain_password FROM pending_registrations WHERE LOWER(email) = LOWER(:email) ORDER BY id DESC LIMIT 1");
-            $pStmt->execute([':email' => $email]);
-            $pRow = $pStmt->fetch(PDO::FETCH_ASSOC);
-            if ($pRow) {
-                $username = (string)$pRow['username'];
-                $password = (string)$pRow['plain_password'];
-            }
-        }
-
-        if ($username === '' || $password === '' || $email === '') {
+        if ($username === '' || $password === '') {
             http_response_code(400);
-            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور والبريد الإلكتروني.'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            http_response_code(400);
-            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'البريد الإلكتروني غير صالح.'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
@@ -906,89 +768,9 @@ try {
             exit;
         }
 
-        $otpCode = generateOtpCode();
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-
-        $upsert = $pdo->prepare("
-            INSERT INTO pending_registrations (username, email, password_hash, plain_password, otp_code, expires_at)
-            VALUES (:username, :email, :password_hash, :plain_password, :otp_code, CURRENT_TIMESTAMP + INTERVAL '10 minutes')
-            ON CONFLICT (username)
-            DO UPDATE SET
-                email = EXCLUDED.email,
-                password_hash = EXCLUDED.password_hash,
-                plain_password = EXCLUDED.plain_password,
-                otp_code = EXCLUDED.otp_code,
-                expires_at = CURRENT_TIMESTAMP + INTERVAL '10 minutes',
-                created_at = CURRENT_TIMESTAMP
-        ");
-        $upsert->execute([
-            ':username'       => $username,
-            ':email'          => $email,
-            ':password_hash'  => $passwordHash,
-            ':plain_password' => $password,
-            ':otp_code'       => $otpCode,
-        ]);
-
-        $sent = sendOtpEmail($email, $username, $otpCode);
-        if (!$sent) {
-            http_response_code(500);
-            echo json_encode([
-                'status'  => 'error',
-                'success' => false,
-                'message' => 'تعذر إرسال رمز التحقق إلى البريد الإلكتروني. تحقق من إعدادات البريد في الاستضافة.',
-            ], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        echo json_encode([
-            'status'  => 'success',
-            'success' => true,
-            'action'  => $action,
-            'email'   => $email,
-            'message' => 'تم ارسال رمز مكون من ستة ارقام الى بريدك الالكتروني، يرجى ادخاله لتاكيد انشاء الحساب',
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    if ($action === 'verify_otp') {
-        $email = trim((string)($data['email'] ?? ''));
-        $otp = trim((string)($data['otp'] ?? ''));
-
-        if ($email === '' || $otp === '') {
-            http_response_code(400);
-            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'رمز التحقق من انشاء الحساب غير صحيح'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        $pStmt = $pdo->prepare("
-            SELECT id, username, email, password_hash, plain_password, otp_code, expires_at
-            FROM pending_registrations
-            WHERE LOWER(email) = LOWER(:email)
-            ORDER BY id DESC
-            LIMIT 1
-        ");
-        $pStmt->execute([':email' => $email]);
-        $pending = $pStmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$pending || !hash_equals((string)$pending['otp_code'], $otp) || strtotime((string)$pending['expires_at']) < time()) {
-            http_response_code(400);
-            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'رمز التحقق من انشاء الحساب غير صحيح'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        $username = (string)$pending['username'];
-        $password = (string)$pending['plain_password'];
-        $passwordHash = (string)$pending['password_hash'];
         $welcomeMessage = 'أهلاً بك في دولة ماكس! تم تفعيل حسابك بنجاح برصيد 5 مليار.';
         $accountType = 'savings';
-
-        $check = $pdo->prepare("SELECT id FROM users WHERE LOWER({$nameColumn}) = LOWER(:username) LIMIT 1");
-        $check->execute([':username' => $username]);
-        if ($check->fetch()) {
-            http_response_code(409);
-            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
 
         do {
             $accountNumber = (string) random_int(1000000, 9999999);
@@ -999,13 +781,6 @@ try {
         $referenceNumber = generateReferenceNumber($accountNumber);
         $fullAccountNumber = $accountNumber . '0001';
         $initialBalance = INITIAL_ACCOUNT_BALANCE;
-
-        $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
-        $blockedUsers = 0;
-        if (in_array('status', $columns, true)) {
-            $blockedUsers = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status IN ('blocked', 'banned')")->fetchColumn();
-        }
-        $newStatus = ($totalUsers > 0 && $blockedUsers === $totalUsers) ? 'banned' : 'active';
 
         $insertCols = ['account_number', $nameColumn, $passColumn];
         $params = [
@@ -1023,7 +798,7 @@ try {
             'full_account_number' => [':full_account_number', $fullAccountNumber],
             'balance'             => [':balance', $initialBalance],
             'account_balance'     => [':account_balance', $initialBalance],
-            'status'              => [':status', $newStatus],
+            'status'              => [':status', 'active'],
             'role'                => [':role', 'client'],
             'welcome_message'     => [':welcome_message', $welcomeMessage],
         ];
@@ -1058,17 +833,14 @@ try {
 
         recordTransaction($pdo, (string)$user['account_number'], $initialBalance, 'deposit', 'رصيد افتتاحي عند إنشاء الحساب (5 مليار)');
 
-        $delPending = $pdo->prepare("DELETE FROM pending_registrations WHERE id = :id");
-        $delPending->execute([':id' => (int)$pending['id']]);
-
         $pdo->commit();
 
         http_response_code(201);
         echo json_encode([
             'status'         => 'success',
             'success'        => true,
-            'action'         => 'verify_otp',
-            'message'        => 'تم انشاء الحساب بنجاح',
+            'action'         => 'register',
+            'message'        => 'تم إنشاء الحساب بنجاح',
             'account_number' => $user['account_number'],
             'username'       => $user['username'],
             'password'       => $password,
