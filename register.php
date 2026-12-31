@@ -17,54 +17,47 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 require_once __DIR__ . '/db.php';
 
-// قراءة البيانات سواء من JSON أو Form Data
 $rawInput = file_get_contents('php://input');
 $data = json_decode($rawInput, true);
 if (!is_array($data)) {
     $data = $_POST;
 }
 
-$fullName = trim($data['name'] ?? $data['full_name'] ?? '');
-$email    = strtolower(trim($data['email'] ?? ''));
-$password = $data['password'] ?? '';
+// استقبال اسم المستخدم بأي اسم حقل محتمل من صفحة HTML أو التطبيق
+$username = trim($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? '');
+$password = $data['password'] ?? $data['pass'] ?? '';
 
-if ($fullName === '' || $email === '' || $password === '') {
+if ($username === '' || $password === '') {
     http_response_code(400);
     echo json_encode([
         'status' => 'error',
-        'message' => 'الرجاء إدخال الاسم والبريد الإلكتروني وكلمة المرور.'
+        'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+if (strlen($password) < 4) {
     http_response_code(400);
     echo json_encode([
         'status' => 'error',
-        'message' => 'صيغة البريد الإلكتروني غير صحيحة.'
+        'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-if (strlen($password) < 6) {
-    http_response_code(400);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
+// توليد معرف فريد تلقائياً لحقل email حتى لا يحدث تعارض مع بنية الجدول
+$email = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', $username)) . '@app.local';
 
 try {
-    // التحقق من عدم وجود البريد مسبقاً
-    $check = $pdo->prepare("SELECT id FROM users WHERE email = :email LIMIT 1");
-    $check->execute([':email' => $email]);
+    // التأكد من عدم تكرار اسم المستخدم
+    $check = $pdo->prepare("SELECT id FROM users WHERE LOWER(full_name) = LOWER(:username) OR email = :email LIMIT 1");
+    $check->execute([':username' => $username, ':email' => $email]);
 
     if ($check->fetch()) {
         http_response_code(409);
         echo json_encode([
             'status' => 'error',
-            'message' => 'هذا البريد الإلكتروني مسجل مسبقاً.'
+            'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -81,12 +74,12 @@ try {
     $stmt = $pdo->prepare("
         INSERT INTO users (account_number, full_name, email, password_hash)
         VALUES (:account_number, :full_name, :email, :password_hash)
-        RETURNING id, account_number, full_name, email, created_at
+        RETURNING id, account_number, full_name, created_at
     ");
 
     $stmt->execute([
         ':account_number' => $accountNumber,
-        ':full_name'      => $fullName,
+        ':full_name'      => $username,
         ':email'          => $email,
         ':password_hash'  => $passwordHash,
     ]);
@@ -95,9 +88,11 @@ try {
 
     http_response_code(201);
     echo json_encode([
-        'status'  => 'success',
-        'message' => 'تم إنشاء الحساب بنجاح.',
-        'user'    => $user
+        'status'         => 'success',
+        'message'        => 'تم إنشاء الحساب بنجاح.',
+        'account_number' => $user['account_number'],
+        'username'       => $user['full_name'],
+        'user'           => $user
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (PDOException $e) {
