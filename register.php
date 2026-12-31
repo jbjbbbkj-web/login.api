@@ -28,6 +28,8 @@ if (!file_exists(__DIR__ . '/db.php')) {
 
 require_once __DIR__ . '/db.php';
 
+const INITIAL_ACCOUNT_BALANCE = 5000000000.00;
+
 function generateReferenceNumber(string $accountNumber): string
 {
     $prefixes = ['04001', '04530', '00331', '01001'];
@@ -464,7 +466,7 @@ try {
     // --- إنشاء حساب جديد (register) ---
     $username = trim((string)($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? ''));
     $password = (string)($data['password'] ?? $data['pass'] ?? '');
-    $welcomeMessage = trim((string)($data['welcome_message'] ?? 'أهلاً بك في Meka Pro! تم تفعيل حسابك بنجاح.'));
+    $welcomeMessage = trim((string)($data['welcome_message'] ?? 'أهلاً بك في Meka Pro! تم تفعيل حسابك بنجاح برصيد 5 مليار.'));
     $accountType = trim((string)($data['account_type'] ?? 'savings'));
     if (!in_array($accountType, ['savings', 'current', 'premium'], true)) {
         $accountType = 'savings';
@@ -501,7 +503,7 @@ try {
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     $referenceNumber = generateReferenceNumber($accountNumber);
     $fullAccountNumber = $accountNumber . '0001';
-    $initialBalance = 1000000000.00;
+    $initialBalance = INITIAL_ACCOUNT_BALANCE;
 
     $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
     $blockedUsers = 0;
@@ -559,7 +561,7 @@ try {
     $stmt->execute($params);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    recordTransaction($pdo, (string)$user['account_number'], $initialBalance, 'deposit', 'رصيد افتتاحي عند إنشاء الحساب');
+    recordTransaction($pdo, (string)$user['account_number'], $initialBalance, 'deposit', 'رصيد افتتاحي عند إنشاء الحساب (5 مليار)');
 
     $pdo->commit();
 
@@ -568,7 +570,7 @@ try {
         'status'          => 'success',
         'success'         => true,
         'action'          => 'register',
-        'message'         => 'تم إنشاء الحساب بنجاح.',
+        'message'         => 'تم إنشاء الحساب بنجاح برصيد 5 مليار.',
         'welcome_message' => $welcomeMessage,
         'account_number'  => $user['account_number'],
         'username'        => $user['username'],
