@@ -186,6 +186,7 @@ if (!is_array($data)) {
 
 $allowedActions = [
     'register',
+    'admin_create_user',
     'send_otp',
     'resend_otp',
     'verify_otp',
@@ -215,6 +216,7 @@ try {
     $columns = getUsersColumns($pdo);
     $balanceCol = detectBalanceColumn($columns);
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
+    $passColumn = in_array('password_hash', $columns, true) ? 'password_hash' : 'password';
     $deviceCols = detectDeviceColumns($columns);
 
     if ($action === 'admin_login') {
@@ -669,6 +671,112 @@ try {
         exit;
     }
 
+    // --- إنشاء حساب مباشر من لوحة التحكم (اسم المستخدم وكلمة المرور فقط) ---
+    if ($action === 'admin_create_user') {
+        requireAdminAuth($data);
+        $username = trim((string)($data['username'] ?? ''));
+        $password = (string)($data['password'] ?? '');
+
+        if ($username === '' || $password === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if (mb_strlen($password) < 4) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $check = $pdo->prepare("SELECT id FROM users WHERE LOWER({$nameColumn}) = LOWER(:username) LIMIT 1");
+        $check->execute([':username' => $username]);
+        if ($check->fetch()) {
+            http_response_code(409);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        do {
+            $accountNumber = (string) random_int(1000000, 9999999);
+            $checkAcc = $pdo->prepare("SELECT id FROM users WHERE account_number = :acc LIMIT 1");
+            $checkAcc->execute([':acc' => $accountNumber]);
+        } while ($checkAcc->fetch());
+
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        $referenceNumber = generateReferenceNumber($accountNumber);
+        $fullAccountNumber = $accountNumber . '0001';
+        $initialBalance = INITIAL_ACCOUNT_BALANCE;
+        $welcomeMessage = 'أهلاً بك في دولة ماكس! تم تفعيل حسابك بنجاح برصيد 5 مليار.';
+
+        $insertCols = ['account_number', $nameColumn, $passColumn];
+        $params = [
+            ':account_number' => $accountNumber,
+            ':username'       => $username,
+            ':password_hash'  => $passwordHash,
+        ];
+
+        $optionalMap = [
+            'full_name'           => [':full_name', $username],
+            'password'            => [':password', $passwordHash],
+            'plain_password'      => [':plain_password', $password],
+            'account_type'        => [':account_type', 'savings'],
+            'reference_number'    => [':reference_number', $referenceNumber],
+            'full_account_number' => [':full_account_number', $fullAccountNumber],
+            'balance'             => [':balance', $initialBalance],
+            'account_balance'     => [':account_balance', $initialBalance],
+            'status'              => [':status', 'active'],
+            'role'                => [':role', 'client'],
+            'welcome_message'     => [':welcome_message', $welcomeMessage],
+        ];
+
+        foreach ($optionalMap as $col => [$placeholder, $val]) {
+            if ($col === $nameColumn || $col === $passColumn) {
+                continue;
+            }
+            if (in_array($col, $columns, true)) {
+                $insertCols[] = $col;
+                $params[$placeholder] = $val;
+            }
+        }
+
+        $placeholders = array_map(
+            fn($col) => $col === $nameColumn ? ':username' : ($col === $passColumn ? ':password_hash' : ':' . $col),
+            $insertCols
+        );
+
+        $pdo->beginTransaction();
+
+        $sql = sprintf(
+            "INSERT INTO users (%s) VALUES (%s) RETURNING id, account_number, %s AS username",
+            implode(', ', $insertCols),
+            implode(', ', $placeholders),
+            $nameColumn
+        );
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        recordTransaction($pdo, (string)$user['account_number'], $initialBalance, 'deposit', 'رصيد افتتاحي من لوحة التحكم (5 مليار)');
+
+        $pdo->commit();
+
+        http_response_code(201);
+        echo json_encode([
+            'status'         => 'success',
+            'success'        => true,
+            'action'         => 'admin_create_user',
+            'message'        => 'تم إنشاء الحساب بنجاح',
+            'account_number' => $user['account_number'],
+            'username'       => $user['username'],
+            'password'       => $password,
+            'balance'        => $initialBalance,
+            'user'           => $user,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     // --- الخطوة 1: إرسال أو إعادة إرسال رمز التحقق (6 أرقام) ---
     if ($action === 'send_otp' || $action === 'resend_otp') {
         $username = trim((string)($data['username'] ?? ''));
@@ -813,7 +921,7 @@ try {
         }
         $newStatus = ($totalUsers > 0 && $blockedUsers === $totalUsers) ? 'banned' : 'active';
 
-        $insertCols = ['account_number', $nameColumn, in_array('password_hash', $columns, true) ? 'password_hash' : 'password'];
+        $insertCols = ['account_number', $nameColumn, $passColumn];
         $params = [
             ':account_number' => $accountNumber,
             ':username'       => $username,
@@ -834,7 +942,6 @@ try {
             'welcome_message'     => [':welcome_message', $welcomeMessage],
         ];
 
-        $passColumn = in_array('password_hash', $columns, true) ? 'password_hash' : 'password';
         foreach ($optionalMap as $col => [$placeholder, $val]) {
             if ($col === $nameColumn || $col === $passColumn) {
                 continue;
