@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
@@ -14,13 +16,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-    echo json_encode(['status' => 'error', 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['status' => 'error', 'success' => false, 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 if (!file_exists(__DIR__ . '/db.php')) {
     http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => 'db.php غير موجود'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['status' => 'error', 'success' => false, 'message' => 'db.php غير موجود'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -33,7 +35,7 @@ function generateReferenceNumber(string $accountNumber): string
 }
 
 $rawInput = file_get_contents('php://input');
-$data = json_decode($rawInput, true);
+$data = json_decode((string)$rawInput, true);
 if (!is_array($data)) {
     $data = $_POST;
 }
@@ -49,15 +51,17 @@ if ($username === '' || $password === '') {
     http_response_code(400);
     echo json_encode([
         'status'  => 'error',
+        'success' => false,
         'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-if (strlen($password) < 4) {
+if (mb_strlen($password) < 4) {
     http_response_code(400);
     echo json_encode([
         'status'  => 'error',
+        'success' => false,
         'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
@@ -81,6 +85,7 @@ try {
         http_response_code(409);
         echo json_encode([
             'status'  => 'error',
+            'success' => false,
             'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'
         ], JSON_UNESCAPED_UNICODE);
         exit;
@@ -99,9 +104,9 @@ try {
     $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
     $blockedUsers = 0;
     if (in_array('status', $columns, true)) {
-        $blockedUsers = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status = 'blocked'")->fetchColumn();
+        $blockedUsers = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status IN ('blocked', 'banned')")->fetchColumn();
     }
-    $newStatus = ($totalUsers > 0 && $blockedUsers === $totalUsers) ? 'blocked' : 'active';
+    $newStatus = ($totalUsers > 0 && $blockedUsers === $totalUsers) ? 'banned' : 'active';
 
     $insertCols = ['account_number', $nameColumn, $passColumn];
     $params = [
@@ -112,6 +117,7 @@ try {
 
     $optionalMap = [
         'full_name'           => [':full_name', $username],
+        'password'            => [':password', $passwordHash],
         'plain_password'      => [':plain_password', $password],
         'account_type'        => [':account_type', $accountType],
         'reference_number'    => [':reference_number', $referenceNumber],
@@ -151,6 +157,7 @@ try {
     http_response_code(201);
     echo json_encode([
         'status'         => 'success',
+        'success'        => true,
         'message'        => 'تم إنشاء الحساب بنجاح.',
         'account_number' => $user['account_number'],
         'username'       => $user['username'],
@@ -164,6 +171,8 @@ try {
     http_response_code(500);
     echo json_encode([
         'status'  => 'error',
-        'message' => 'حدث خطأ أثناء إنشاء الحساب.'
+        'success' => false,
+        'message' => 'حدث خطأ أثناء إنشاء الحساب.',
+        'debug'   => $e->getMessage(),
     ], JSON_UNESCAPED_UNICODE);
 }
