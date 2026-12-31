@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>إدارة الحسابات والرصيد</title>
+  <title>Meka Pro - إدارة الحسابات والرصيد</title>
   <style>
     * {
       box-sizing: border-box;
@@ -23,7 +23,7 @@
 
     .card {
       width: 100%;
-      max-width: 430px;
+      max-width: 460px;
       background: rgba(19, 34, 56, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.18);
       border-radius: 18px;
@@ -58,7 +58,7 @@
       border: 1px solid #334155;
       background: #0f172a;
       color: #cbd5e1;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -101,23 +101,44 @@
       border-color: #38bdf8;
     }
 
-    button[type="submit"] {
+    button[type="submit"], .action-btn {
       width: 100%;
-      padding: 13px;
+      padding: 12px;
       border: none;
       border-radius: 10px;
       background: linear-gradient(135deg, #0ea5e9, #0284c7);
       color: #ffffff;
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 600;
       cursor: pointer;
+      margin-bottom: 10px;
     }
 
-    button[type="submit"].withdraw-btn {
+    button.withdraw-btn, button.ban-btn {
       background: linear-gradient(135deg, #ef4444, #b91c1c);
     }
 
-    button[type="submit"]:disabled {
+    button.unban-btn {
+      background: linear-gradient(135deg, #10b981, #047857);
+    }
+
+    button.unbind-btn {
+      background: linear-gradient(135deg, #f59e0b, #b45309);
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .btn-row button {
+      margin-bottom: 0;
+      padding: 11px 6px;
+      font-size: 0.88rem;
+    }
+
+    button:disabled {
       opacity: 0.6;
       cursor: not-allowed;
     }
@@ -127,8 +148,8 @@
       margin-top: 18px;
       padding: 13px 14px;
       border-radius: 10px;
-      font-size: 0.94rem;
-      line-height: 1.6;
+      font-size: 0.92rem;
+      line-height: 1.65;
       text-align: center;
     }
 
@@ -169,19 +190,26 @@
       font-size: 0.85rem;
       cursor: pointer;
     }
+
+    .meta-line {
+      margin-top: 6px;
+      font-size: 0.88rem;
+      color: #e2e8f0;
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>إدارة الحسابات</h1>
-    <p class="subtitle">إنشاء حساب جديد، شحن رصيد، أو سحب رصيد من نفس الصفحة</p>
+    <h1>Meka Pro</h1>
+    <p class="subtitle">إنشاء حساب، شحن/سحب، بحث، حظر، وفك ارتباط الجهاز</p>
 
     <div class="tabs">
       <button type="button" class="tab-btn active" data-tab="register">إنشاء حساب</button>
-      <button type="button" class="tab-btn" data-tab="deposit">شحن رصيد</button>
-      <button type="button" class="tab-btn" data-tab="withdraw">سحب رصيد</button>
+      <button type="button" class="tab-btn" data-tab="balance">شحن / سحب</button>
+      <button type="button" class="tab-btn" data-tab="manage">إدارة وحظر</button>
     </div>
 
+    <!-- إنشاء حساب -->
     <form id="registerForm" class="panel active" autocomplete="off">
       <label for="username">اسم المستخدم</label>
       <input type="text" id="username" placeholder="مثال: AbdulAzizYahya66" required />
@@ -189,34 +217,43 @@
       <label for="password">كلمة المرور</label>
       <input type="password" id="password" placeholder="••••" minlength="4" required />
 
+      <label for="welcomeMessage">الرسالة الترحيبية (اختياري)</label>
+      <input type="text" id="welcomeMessage" placeholder="أهلاً بك في Meka Pro! تم تفعيل حسابك بنجاح." />
+
       <button type="submit">إنشاء الحساب</button>
     </form>
 
-    <form id="depositForm" class="panel" autocomplete="off">
-      <label for="depAccount">رقم الحساب</label>
-      <input type="text" id="depAccount" placeholder="مثال: 1234567" required />
+    <!-- شحن وسحب -->
+    <div id="balancePanel" class="panel">
+      <label for="balAccount">رقم الحساب</label>
+      <input type="text" id="balAccount" placeholder="مثال: 1234567" required />
 
-      <label for="depAmount">مبلغ الشحن</label>
-      <input type="number" id="depAmount" step="0.01" min="0.01" placeholder="1000" required />
+      <label for="balAmount">المبلغ</label>
+      <input type="number" id="balAmount" step="0.01" min="0.01" placeholder="1000" required />
 
-      <label for="depNote">ملاحظة (اختياري)</label>
-      <input type="text" id="depNote" placeholder="شحن رصيد" />
+      <label for="balNote">ملاحظة (اختياري)</label>
+      <input type="text" id="balNote" placeholder="تفاصيل العملية" />
 
-      <button type="submit">تأكيد الشحن</button>
-    </form>
+      <div class="btn-row">
+        <button type="button" class="action-btn" id="depositBtn">شحن</button>
+        <button type="button" class="action-btn withdraw-btn" id="withdrawBtn">سحب</button>
+        <button type="button" class="action-btn" id="balSearchBtn">بحث</button>
+      </div>
+    </div>
 
-    <form id="withdrawForm" class="panel" autocomplete="off">
-      <label for="wdAccount">رقم الحساب</label>
-      <input type="text" id="wdAccount" placeholder="مثال: 1234567" required />
+    <!-- بحث / حظر / فك حظر / فك جهاز -->
+    <div id="managePanel" class="panel">
+      <label for="manageQuery">رقم الحساب أو اسم المستخدم</label>
+      <input type="text" id="manageQuery" placeholder="مثال: 1234567 أو اسم المستخدم" required />
 
-      <label for="wdAmount">مبلغ السحب</label>
-      <input type="number" id="wdAmount" step="0.01" min="0.01" placeholder="500" required />
+      <button type="button" class="action-btn" id="searchBtn">بحث عن مستخدم</button>
 
-      <label for="wdNote">ملاحظة (اختياري)</label>
-      <input type="text" id="wdNote" placeholder="سحب رصيد" />
-
-      <button type="submit" class="withdraw-btn">تأكيد السحب</button>
-    </form>
+      <div class="btn-row">
+        <button type="button" class="action-btn ban-btn" id="banBtn">حظر</button>
+        <button type="button" class="action-btn unban-btn" id="unbanBtn">فك حظر</button>
+        <button type="button" class="action-btn unbind-btn" id="unbindBtn">فك جهاز</button>
+      </div>
+    </div>
 
     <div id="resultBox" class="alert" role="alert"></div>
   </div>
@@ -225,8 +262,8 @@
     const tabs = document.querySelectorAll('.tab-btn');
     const panels = {
       register: document.getElementById('registerForm'),
-      deposit: document.getElementById('depositForm'),
-      withdraw: document.getElementById('withdrawForm'),
+      balance: document.getElementById('balancePanel'),
+      manage: document.getElementById('managePanel'),
     };
     const resultBox = document.getElementById('resultBox');
 
@@ -241,26 +278,55 @@
       });
     });
 
-    function showBox(type, message, accountNumber = '', balance = null) {
+    function showBox(type, data = {}, fallbackMessage = '') {
       resultBox.className = `alert ${type}`;
       resultBox.style.display = 'block';
       resultBox.innerHTML = '';
 
       const msgEl = document.createElement('div');
-      msgEl.textContent = message;
+      msgEl.textContent = data.message || fallbackMessage || 'تمت العملية.';
       resultBox.appendChild(msgEl);
 
-      if (type === 'success' && balance !== null && balance !== undefined) {
-        const balEl = document.createElement('div');
-        balEl.style.marginTop = '8px';
-        balEl.textContent = `الرصيد الحالي: ${Number(balance).toLocaleString('en-US')}`;
-        resultBox.appendChild(balEl);
+      if (type === 'success' && data.welcome_message) {
+        const wEl = document.createElement('div');
+        wEl.className = 'meta-line';
+        wEl.textContent = `الرسالة الترحيبية: ${data.welcome_message}`;
+        resultBox.appendChild(wEl);
       }
 
-      if (type === 'success' && accountNumber) {
+      if (type === 'success' && data.username) {
+        const uEl = document.createElement('div');
+        uEl.className = 'meta-line';
+        uEl.textContent = `المستخدم: ${data.username}`;
+        resultBox.appendChild(uEl);
+      }
+
+      if (type === 'success' && data.user_status) {
+        const sEl = document.createElement('div');
+        sEl.className = 'meta-line';
+        sEl.textContent = `الحالة: ${data.user_status}`;
+        resultBox.appendChild(sEl);
+      }
+
+      if (type === 'success' && data.device !== undefined && data.device !== null) {
+        const dEl = document.createElement('div');
+        dEl.className = 'meta-line';
+        dEl.textContent = `الجهاز المرتبط: ${data.device || 'غير مرتبط'}`;
+        resultBox.appendChild(dEl);
+      }
+
+      if (type === 'success' && data.balance !== undefined && data.balance !== null) {
+        const bEl = document.createElement('div');
+        bEl.className = 'meta-line';
+        bEl.textContent = `الرصيد الحالي: ${Number(data.balance).toLocaleString('en-US')}`;
+        resultBox.appendChild(bEl);
+      }
+
+      const acc = String(data.account_number || '').trim();
+      if (type === 'success' && acc) {
         const accEl = document.createElement('div');
         accEl.className = 'acc-box';
-        accEl.textContent = accountNumber;
+        accEl.textContent = acc;
         resultBox.appendChild(accEl);
 
         const copyBtn = document.createElement('button');
@@ -269,7 +335,7 @@
         copyBtn.textContent = 'نسخ رقم الحساب';
         copyBtn.addEventListener('click', async () => {
           try {
-            await navigator.clipboard.writeText(accountNumber);
+            await navigator.clipboard.writeText(acc);
             copyBtn.textContent = 'تم النسخ ✅';
             setTimeout(() => (copyBtn.textContent = 'نسخ رقم الحساب'), 2000);
           } catch (_) {
@@ -280,11 +346,12 @@
       }
     }
 
-    async function sendAction(form, payload) {
-      const btn = form.querySelector('button[type="submit"]');
-      const originalText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'جاري التنفيذ...';
+    async function sendAction(triggerBtn, payload) {
+      const originalText = triggerBtn ? triggerBtn.textContent : '';
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = 'جاري...';
+      }
       resultBox.style.display = 'none';
 
       try {
@@ -304,41 +371,75 @@
 
         const ok = (response.status >= 200 && response.status < 300) || data.status === 'success';
         if (ok) {
-          const acc = String(data.account_number || payload.account_number || '').trim();
-          showBox('success', data.message || 'تمت العملية بنجاح.', acc, data.balance);
-          if (payload.action === 'register') form.reset();
+          showBox('success', data);
+          if (payload.action === 'register') {
+            panels.register.reset();
+          }
         } else {
-          showBox('error', `خطأ (HTTP ${response.status}): ${data.message || 'تعذر تنفيذ العملية.'}`);
+          showBox('error', {}, `خطأ (HTTP ${response.status}): ${data.message || 'تعذر تنفيذ العملية.'}`);
         }
       } catch (_) {
-        showBox('error', 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
+        showBox('error', {}, 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
       } finally {
-        btn.disabled = false;
-        btn.textContent = originalText;
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = originalText;
+        }
       }
     }
 
     panels.register.addEventListener('submit', (e) => {
       e.preventDefault();
+      const btn = panels.register.querySelector('button[type="submit"]');
       const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value;
-      sendAction(panels.register, { action: 'register', username, password });
+      const welcomeInput = document.getElementById('welcomeMessage').value.trim();
+      const payload = { action: 'register', username, password };
+      if (welcomeInput) payload.welcome_message = welcomeInput;
+      sendAction(btn, payload);
     });
 
-    panels.deposit.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const account_number = document.getElementById('depAccount').value.trim();
-      const amount = document.getElementById('depAmount').value;
-      const note = document.getElementById('depNote').value.trim();
-      sendAction(panels.deposit, { action: 'deposit', account_number, amount, note });
+    document.getElementById('depositBtn').addEventListener('click', (e) => {
+      sendAction(e.currentTarget, {
+        action: 'deposit',
+        account_number: document.getElementById('balAccount').value.trim(),
+        amount: document.getElementById('balAmount').value,
+        note: document.getElementById('balNote').value.trim(),
+      });
     });
 
-    panels.withdraw.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const account_number = document.getElementById('wdAccount').value.trim();
-      const amount = document.getElementById('wdAmount').value;
-      const note = document.getElementById('wdNote').value.trim();
-      sendAction(panels.withdraw, { action: 'withdraw', account_number, amount, note });
+    document.getElementById('withdrawBtn').addEventListener('click', (e) => {
+      sendAction(e.currentTarget, {
+        action: 'withdraw',
+        account_number: document.getElementById('balAccount').value.trim(),
+        amount: document.getElementById('balAmount').value,
+        note: document.getElementById('balNote').value.trim(),
+      });
+    });
+
+    document.getElementById('balSearchBtn').addEventListener('click', (e) => {
+      sendAction(e.currentTarget, {
+        action: 'search',
+        query: document.getElementById('balAccount').value.trim(),
+      });
+    });
+
+    const getManageQuery = () => document.getElementById('manageQuery').value.trim();
+
+    document.getElementById('searchBtn').addEventListener('click', (e) => {
+      sendAction(e.currentTarget, { action: 'search', query: getManageQuery() });
+    });
+
+    document.getElementById('banBtn').addEventListener('click', (e) => {
+      sendAction(e.currentTarget, { action: 'ban', account_number: getManageQuery() });
+    });
+
+    document.getElementById('unbanBtn').addEventListener('click', (e) => {
+      sendAction(e.currentTarget, { action: 'unban', account_number: getManageQuery() });
+    });
+
+    document.getElementById('unbindBtn').addEventListener('click', (e) => {
+      sendAction(e.currentTarget, { action: 'unbind_device', account_number: getManageQuery() });
     });
   </script>
 </body>
