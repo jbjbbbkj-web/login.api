@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>نسخة ماكس برو — إنشاء حساب جديد</title>
+  <title>انشاء حساب جديد دولة ماكس</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -13,11 +13,10 @@
       --bg-mid: #0c2b30;
       --border: rgba(45, 212, 191, 0.22);
       --text: #f1fbf9;
-      --muted: #98b9bd;
       --teal: #14b8a6;
       --emerald: #10b981;
       --amber: #f59e0b;
-      --shadow: 0 26px 65px rgba(0, 0, 0, 0.52);
+      --shadow: 0 22px 50px rgba(0, 0, 0, 0.5);
     }
 
     * {
@@ -29,11 +28,9 @@
       margin: 0;
       min-height: 100vh;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 18px;
-      padding: 20px;
+      padding: 16px;
       background:
         radial-gradient(circle at 15% 15%, rgba(20, 184, 166, 0.26), transparent 42%),
         radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.22), transparent 45%),
@@ -43,149 +40,89 @@
 
     .card {
       width: 100%;
-      max-width: 470px;
+      max-width: 360px;
       background: linear-gradient(180deg, rgba(23, 52, 64, 0.94), rgba(14, 33, 41, 0.97));
       border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 26px 24px 22px;
+      border-radius: 20px;
+      padding: 20px 18px 16px;
       box-shadow: var(--shadow);
       position: relative;
       overflow: hidden;
-      backdrop-filter: blur(12px);
     }
 
     .card::before {
       content: "";
       position: absolute;
       top: 0; left: 0; right: 0;
-      height: 5px;
+      height: 4px;
       background: linear-gradient(90deg, var(--teal), var(--emerald), var(--amber));
     }
 
-    .brand-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #fde68a;
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      margin-bottom: 10px;
-    }
-
     h1 {
-      margin: 0 0 8px;
+      margin: 0 0 14px;
       text-align: center;
-      font-size: 1.38rem;
+      font-size: 1.15rem;
       font-weight: 800;
       color: #5eead4;
-      line-height: 1.45;
-    }
-
-    .subtitle {
-      margin: 0 0 20px;
-      text-align: center;
-      font-size: 0.9rem;
-      color: var(--muted);
-      line-height: 1.6;
-    }
-
-    .subtitle strong {
-      color: #fcd34d;
-      font-weight: 800;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 0.9rem;
-      font-weight: 700;
-      color: #d7f1ed;
     }
 
     input {
       width: 100%;
-      padding: 12px 14px;
-      margin-bottom: 14px;
-      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      border-radius: 10px;
       border: 1px solid rgba(148, 210, 200, 0.24);
       background: rgba(7, 19, 24, 0.76);
       color: #ffffff;
-      font-size: 0.98rem;
+      font-size: 0.92rem;
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
     }
 
     input:focus {
       border-color: var(--teal);
-      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.18);
     }
 
     button[type="submit"], .action-btn {
       width: 100%;
-      padding: 13px 14px;
+      padding: 11px 12px;
       border: none;
-      border-radius: 13px;
+      border-radius: 11px;
       background: linear-gradient(135deg, #14b8a6, #059669);
       color: #ffffff;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 800;
       cursor: pointer;
-      margin-bottom: 10px;
-      box-shadow: 0 10px 24px rgba(5, 150, 105, 0.34);
-      transition: transform 0.15s, filter 0.2s, box-shadow 0.2s;
-    }
-
-    button[type="submit"]:hover, .action-btn:hover {
-      transform: translateY(-1px);
-      filter: brightness(1.06);
-      box-shadow: 0 14px 28px rgba(5, 150, 105, 0.44);
+      margin-bottom: 8px;
     }
 
     button.withdraw-btn, button.ban-btn {
       background: linear-gradient(135deg, #f43f5e, #b91c1c);
-      box-shadow: 0 8px 20px rgba(185, 28, 28, 0.3);
     }
 
     button.unban-btn {
       background: linear-gradient(135deg, #10b981, #047857);
-      box-shadow: 0 8px 20px rgba(4, 120, 87, 0.3);
     }
 
     button.unbind-btn {
       background: linear-gradient(135deg, #f59e0b, #c2410c);
-      box-shadow: 0 8px 20px rgba(194, 65, 12, 0.3);
     }
 
     .btn-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 6px;
     }
 
     .btn-row button {
       margin-bottom: 0;
-      padding: 11px 6px;
-      font-size: 0.88rem;
+      padding: 9px 4px;
+      font-size: 0.82rem;
     }
 
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    .card-footer-link {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px dashed rgba(148, 210, 200, 0.2);
+    .card-footer {
+      margin-top: 8px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      justify-content: center;
     }
 
     .mini-admin-btn {
@@ -193,20 +130,15 @@
       color: #fde68a;
       border: 1px solid rgba(245, 158, 11, 0.38);
       border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 0.82rem;
+      padding: 4px 12px;
+      font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
-      transition: background 0.2s, transform 0.15s;
-    }
-
-    .mini-admin-btn:hover {
-      background: rgba(245, 158, 11, 0.25);
-      transform: translateY(-1px);
     }
 
     .admin-panel-wrap {
       display: none;
+      max-width: 440px;
     }
 
     .admin-panel-wrap.active {
@@ -217,24 +149,24 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
     .tabs {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 6px;
+      margin-bottom: 12px;
     }
 
     .tab-btn {
-      padding: 10px 8px;
-      border-radius: 11px;
+      padding: 8px;
+      border-radius: 10px;
       border: 1px solid rgba(148, 210, 200, 0.22);
       background: rgba(7, 19, 24, 0.72);
       color: #cbd5e1;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -255,19 +187,11 @@
 
     .alert {
       display: none;
-      margin-top: 16px;
-      padding: 15px 14px;
-      border-radius: 14px;
-      font-size: 0.92rem;
-      line-height: 1.75;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.86rem;
       text-align: center;
-    }
-
-    .alert.success {
-      display: block;
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.55);
-      color: #d1fae5;
     }
 
     .alert.error {
@@ -277,65 +201,11 @@
       color: #fecaca;
     }
 
-    .congrats-title {
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: #6ee7b7;
-      margin-bottom: 8px;
-    }
-
-    .receipt-box {
-      margin: 10px 0;
-      padding: 12px;
-      border-radius: 12px;
-      background: rgba(7, 19, 24, 0.78);
-      border: 1px dashed rgba(52, 211, 153, 0.55);
-      text-align: right;
-      font-size: 0.9rem;
-      color: #ecfdf5;
-    }
-
-    .receipt-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 4px 0;
-      border-bottom: 1px solid rgba(148, 210, 200, 0.12);
-    }
-
-    .receipt-row:last-child {
-      border-bottom: none;
-    }
-
-    .receipt-val {
-      font-weight: 800;
-      color: #fcd34d;
-      direction: ltr;
-    }
-
-    .slogan-line {
-      margin-top: 8px;
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: #fde68a;
-    }
-
-    .copy-btn {
-      margin-top: 10px;
-      padding: 7px 14px;
-      border: 1px solid rgba(52, 211, 153, 0.45);
-      border-radius: 9px;
-      background: rgba(16, 185, 129, 0.22);
-      color: #ecfdf5;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .meta-line {
-      margin-top: 6px;
-      font-size: 0.88rem;
-      color: #e2e8f0;
+    .alert.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #d1fae5;
     }
 
     .modal-backdrop {
@@ -346,7 +216,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
       z-index: 100;
     }
 
@@ -356,37 +226,52 @@
 
     .modal-card {
       width: 100%;
-      max-width: 390px;
+      max-width: 340px;
       background: linear-gradient(180deg, #173440, #0d2129);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 24px 22px;
+      border-radius: 18px;
+      padding: 20px 18px;
       box-shadow: var(--shadow);
+      text-align: center;
     }
 
-    .modal-card h2 {
-      margin: 0 0 6px;
-      font-size: 1.25rem;
+    .popup-title {
+      font-size: 1rem;
       font-weight: 800;
-      color: #fcd34d;
+      color: #6ee7b7;
+      margin-bottom: 10px;
+      line-height: 1.5;
     }
 
-    .modal-card p {
-      margin: 0 0 14px;
+    .popup-lines {
+      background: rgba(7, 19, 24, 0.82);
+      border: 1px dashed rgba(52, 211, 153, 0.5);
+      border-radius: 12px;
+      padding: 10px 12px;
       font-size: 0.88rem;
-      color: var(--muted);
+      line-height: 1.8;
+      color: #ecfdf5;
+      text-align: right;
+      margin-bottom: 10px;
+    }
+
+    .popup-footer {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #fde68a;
+      margin-bottom: 12px;
+      line-height: 1.6;
     }
 
     .modal-actions {
       display: grid;
-      grid-template-columns: 1fr 1.4fr;
-      gap: 10px;
-      margin-top: 6px;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 8px;
     }
 
     .btn-cancel {
-      padding: 12px;
-      border-radius: 12px;
+      padding: 10px;
+      border-radius: 10px;
       border: 1px solid rgba(148, 210, 200, 0.25);
       background: transparent;
       color: #e2e8f0;
@@ -395,52 +280,37 @@
     }
 
     .btn-login-admin {
-      padding: 12px;
-      border-radius: 12px;
+      padding: 10px;
+      border-radius: 10px;
       border: none;
       background: linear-gradient(135deg, #f59e0b, #ea580c);
       color: #ffffff;
       font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 10px 24px rgba(234, 88, 12, 0.35);
     }
   </style>
 </head>
 <body>
-  <!-- واجهة إنشاء الحساب الجديد -->
   <div class="card" id="registerCard">
-    <div style="text-align:center;">
-      <span class="brand-chip">نسخة ماكس برو</span>
-    </div>
-    <h1>إنشاء حساب جديد لتسجيل الدخول إلى نسخة ماكس برو</h1>
-    <p class="subtitle">
-      أدخل اسم المستخدم وكلمة المرور لتفعيل الحساب برصيد ابتدائي
-      <strong>5 مليار جنيه سوداني</strong>.
-    </p>
+    <h1>انشاء حساب جديد دولة ماكس</h1>
 
     <form id="registerForm" autocomplete="off">
-      <label for="username">اسم المستخدم</label>
-      <input type="text" id="username" placeholder="مثال: AbdulAzizYahya66" required />
-
-      <label for="password">كلمة المرور</label>
-      <input type="password" id="password" placeholder="••••" minlength="4" required />
-
-      <button type="submit">إنشاء حساب</button>
+      <input type="text" id="username" placeholder="ادخل اسم المستخدم" required />
+      <input type="password" id="password" placeholder="ادخل كلمة المرور" minlength="4" required />
+      <button type="submit">انشاء حساب جديد</button>
     </form>
 
-    <div class="card-footer-link">
-      <span style="font-size:0.8rem;color:#94a3b8;">الرصيد الابتدائي: 5 مليار جنيه سوداني</span>
+    <div class="card-footer">
       <button type="button" class="mini-admin-btn" id="openAdminModalBtn">لوحة التحكم</button>
     </div>
 
     <div id="resultBox" class="alert" role="alert"></div>
   </div>
 
-  <!-- لوحة التحكم الرئيسية -->
   <div class="card admin-panel-wrap" id="adminCard">
     <div class="admin-top-bar">
-      <h1 style="margin:0;font-size:1.3rem;color:#fcd34d;">لوحة التحكم</h1>
-      <button type="button" class="mini-admin-btn" id="backToRegisterBtn">العودة لإنشاء حساب</button>
+      <h1 style="margin:0;font-size:1.1rem;color:#fcd34d;">لوحة التحكم</h1>
+      <button type="button" class="mini-admin-btn" id="backToRegisterBtn">رجوع</button>
     </div>
 
     <div class="tabs">
@@ -449,15 +319,9 @@
     </div>
 
     <div id="balancePanel" class="panel active">
-      <label for="balAccount">رقم الحساب</label>
-      <input type="text" id="balAccount" placeholder="مثال: 1234567" required />
-
-      <label for="balAmount">المبلغ</label>
-      <input type="number" id="balAmount" step="0.01" min="0.01" placeholder="1000" required />
-
-      <label for="balNote">ملاحظة (اختياري)</label>
-      <input type="text" id="balNote" placeholder="تفاصيل العملية" />
-
+      <input type="text" id="balAccount" placeholder="رقم الحساب" required />
+      <input type="number" id="balAmount" step="0.01" min="0.01" placeholder="المبلغ" required />
+      <input type="text" id="balNote" placeholder="ملاحظة" />
       <div class="btn-row">
         <button type="button" class="action-btn" id="depositBtn">شحن</button>
         <button type="button" class="action-btn withdraw-btn" id="withdrawBtn">سحب</button>
@@ -466,11 +330,8 @@
     </div>
 
     <div id="managePanel" class="panel">
-      <label for="manageQuery">رقم الحساب أو اسم المستخدم</label>
-      <input type="text" id="manageQuery" placeholder="مثال: 1234567 أو اسم المستخدم" required />
-
+      <input type="text" id="manageQuery" placeholder="رقم الحساب أو اسم المستخدم" required />
       <button type="button" class="action-btn" id="searchBtn">بحث عن مستخدم</button>
-
       <div class="btn-row">
         <button type="button" class="action-btn ban-btn" id="banBtn">حظر</button>
         <button type="button" class="action-btn unban-btn" id="unbanBtn">فك حظر</button>
@@ -481,17 +342,26 @@
     <div id="adminResultBox" class="alert" role="alert"></div>
   </div>
 
-  <!-- نافذة كلمة مرور لوحة التحكم -->
+  <div class="modal-backdrop" id="successPopup" aria-hidden="true">
+    <div class="modal-card">
+      <div class="popup-title">تهانينا تم انشاء حسابك بنجاح</div>
+      <div class="popup-lines" id="popupLines"></div>
+      <div class="popup-footer">
+        تم رصيدك الابتدائي 5 مليار جنيه<br />
+        شكرا لثقتكم بنا
+      </div>
+      <button type="button" class="action-btn" id="closePopupBtn" style="margin-bottom:0;">موافق</button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="adminModal" aria-hidden="true">
     <div class="modal-card">
-      <h2>دخول لوحة التحكم</h2>
-      <p>أدخل كلمة مرور لوحة التحكم لفتح لوحة الإدارة الكاملة.</p>
-      <label for="adminPasswordInput">كلمة المرور</label>
-      <input type="password" id="adminPasswordInput" placeholder="••••••••••••" />
+      <h1 style="margin-bottom:10px;">لوحة التحكم</h1>
+      <input type="password" id="adminPasswordInput" placeholder="كلمة المرور" />
       <div id="modalAlertBox" class="alert" role="alert"></div>
       <div class="modal-actions">
         <button type="button" class="btn-cancel" id="closeAdminModalBtn">إلغاء</button>
-        <button type="button" class="btn-login-admin" id="submitAdminLoginBtn">تسجيل دخول</button>
+        <button type="button" class="btn-login-admin" id="submitAdminLoginBtn">دخول</button>
       </div>
     </div>
   </div>
@@ -505,6 +375,8 @@
     const adminResultBox = document.getElementById('adminResultBox');
     const adminModal = document.getElementById('adminModal');
     const modalAlertBox = document.getElementById('modalAlertBox');
+    const successPopup = document.getElementById('successPopup');
+    const popupLines = document.getElementById('popupLines');
 
     const tabs = document.querySelectorAll('.tab-btn');
     const panels = {
@@ -523,105 +395,31 @@
       });
     });
 
-    function renderRegisterSuccess(data, submittedUsername, submittedPassword) {
-      const acc = String(data.account_number || '').trim();
-      const uname = String(data.username || submittedUsername || '').trim();
-      const pass = String(submittedPassword || '').trim();
-
-      resultBox.className = 'alert success';
-      resultBox.style.display = 'block';
-      resultBox.innerHTML = '';
-
-      const title = document.createElement('div');
-      title.className = 'congrats-title';
-      title.textContent = 'تهانينا، لقد تم إنشاء حسابك بنجاح.';
-      resultBox.appendChild(title);
-
-      const box = document.createElement('div');
-      box.className = 'receipt-box';
-      box.innerHTML = `
-        <div class="receipt-row"><span>اسم المستخدم:</span><span class="receipt-val">${uname}</span></div>
-        <div class="receipt-row"><span>رقم الحساب:</span><span class="receipt-val">${acc}</span></div>
-        <div class="receipt-row"><span>كلمة المرور:</span><span class="receipt-val">${pass}</span></div>
-        <div class="receipt-row"><span>رصيدك الابتدائي:</span><span class="receipt-val">5 مليار جنيه سوداني</span></div>
-      `;
-      resultBox.appendChild(box);
-
-      const slogan = document.createElement('div');
-      slogan.className = 'slogan-line';
-      slogan.textContent = 'شكراً لثقتكم بنا في نسخة ماكس برو، نحن نصنع المستحيل.';
-      resultBox.appendChild(slogan);
-
-      if (acc) {
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'copy-btn';
-        copyBtn.textContent = 'نسخ رقم الحساب';
-        copyBtn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(acc);
-            copyBtn.textContent = 'تم النسخ ✅';
-            setTimeout(() => (copyBtn.textContent = 'نسخ رقم الحساب'), 2000);
-          } catch (_) {
-            copyBtn.textContent = 'انسخ الرقم يدوياً';
-          }
-        });
-        resultBox.appendChild(copyBtn);
-      }
-    }
-
-    function renderAlert(targetBox, type, data = {}, fallbackMessage = '') {
+    function showAlert(targetBox, type, message) {
       targetBox.className = `alert ${type}`;
       targetBox.style.display = 'block';
-      targetBox.innerHTML = '';
-
-      const msgEl = document.createElement('div');
-      msgEl.textContent = data.message || fallbackMessage || 'تمت العملية.';
-      targetBox.appendChild(msgEl);
-
-      if (type === 'success' && data.username) {
-        const uEl = document.createElement('div');
-        uEl.className = 'meta-line';
-        uEl.textContent = `المستخدم: ${data.username}`;
-        targetBox.appendChild(uEl);
-      }
-
-      if (type === 'success' && data.user_status) {
-        const sEl = document.createElement('div');
-        sEl.className = 'meta-line';
-        sEl.textContent = `الحالة: ${data.user_status}`;
-        targetBox.appendChild(sEl);
-      }
-
-      if (type === 'success' && data.device !== undefined && data.device !== null) {
-        const dEl = document.createElement('div');
-        dEl.className = 'meta-line';
-        dEl.textContent = `الجهاز المرتبط: ${data.device || 'غير مرتبط'}`;
-        targetBox.appendChild(dEl);
-      }
-
-      if (type === 'success' && data.balance !== undefined && data.balance !== null) {
-        const bEl = document.createElement('div');
-        bEl.className = 'meta-line';
-        bEl.textContent = `الرصيد الحالي: ${Number(data.balance).toLocaleString('en-US')}`;
-        targetBox.appendChild(bEl);
-      }
-
-      const acc = String(data.account_number || '').trim();
-      if (type === 'success' && acc) {
-        const accEl = document.createElement('div');
-        accEl.className = 'receipt-box';
-        accEl.style.textAlign = 'center';
-        accEl.innerHTML = `رقم الحساب: <span class="receipt-val">${acc}</span>`;
-        targetBox.appendChild(accEl);
-      }
+      targetBox.textContent = message;
     }
+
+    function openSuccessPopup(username, accountNumber, password) {
+      popupLines.innerHTML = `
+        <div>دولة ماكس</div>
+        <div>اسم المستخدم: ${username}</div>
+        <div>رقم الحساب: ${accountNumber}</div>
+        <div>كلمة المرور: ${password}</div>
+      `;
+      successPopup.classList.add('open');
+    }
+
+    document.getElementById('closePopupBtn').addEventListener('click', () => {
+      successPopup.classList.remove('open');
+    });
 
     async function sendAction(triggerBtn, payload, targetBox, meta = {}) {
       const originalText = triggerBtn ? triggerBtn.textContent : '';
       if (triggerBtn) {
         triggerBtn.disabled = true;
-        triggerBtn.textContent = 'جاري...';
+        triggerBtn.textContent = '...';
       }
       targetBox.style.display = 'none';
 
@@ -637,25 +435,26 @@
         try {
           data = JSON.parse(rawText);
         } catch (_) {
-          data = { status: 'error', message: rawText || 'استجابة غير متوقعة من السيرفر.' };
+          data = { status: 'error', message: rawText || 'خطأ' };
         }
 
         const ok = (response.status >= 200 && response.status < 300) || data.status === 'success';
         if (ok) {
           if (payload.action === 'register') {
-            renderRegisterSuccess(data, meta.username, meta.password);
+            openSuccessPopup(
+              String(data.username || meta.username || ''),
+              String(data.account_number || ''),
+              String(meta.password || '')
+            );
             registerForm.reset();
           } else {
-            renderAlert(targetBox, 'success', data);
+            showAlert(targetBox, 'success', data.message || 'تم');
           }
-          return data;
         } else {
-          renderAlert(targetBox, 'error', {}, `خطأ (HTTP ${response.status}): ${data.message || 'تعذر تنفيذ العملية.'}`);
-          return null;
+          showAlert(targetBox, 'error', data.message || 'خطأ');
         }
       } catch (_) {
-        renderAlert(targetBox, 'error', {}, 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
-        return null;
+        showAlert(targetBox, 'error', 'تعذر الاتصال');
       } finally {
         if (triggerBtn) {
           triggerBtn.disabled = false;
@@ -683,7 +482,7 @@
         adminCard.classList.add('active');
         adminResultBox.style.display = 'none';
       } else {
-        renderAlert(modalAlertBox, 'error', {}, 'كلمة مرور لوحة التحكم غير صحيحة.');
+        showAlert(modalAlertBox, 'error', 'كلمة المرور غير صحيحة');
       }
     });
 
