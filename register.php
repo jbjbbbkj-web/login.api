@@ -29,6 +29,7 @@ if (!file_exists(__DIR__ . '/db.php')) {
 require_once __DIR__ . '/db.php';
 
 const INITIAL_ACCOUNT_BALANCE = 5000000000.00;
+const ADMIN_PANEL_PASSWORD = 'Meka#Pro@2026!Admin';
 
 function generateReferenceNumber(string $accountNumber): string
 {
@@ -110,6 +111,9 @@ function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameCo
     if (in_array('status', $columns, true)) {
         $selectCols[] = 'status';
     }
+    if (in_array('plain_password', $columns, true)) {
+        $selectCols[] = 'plain_password';
+    }
     foreach ($deviceCols as $dc) {
         $selectCols[] = $dc;
     }
@@ -128,6 +132,16 @@ function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameCo
     return $row ?: null;
 }
 
+function requireAdminPassword(array $data): void
+{
+    $pass = (string)($data['admin_password'] ?? '');
+    if ($pass === '' || !hash_equals(ADMIN_PANEL_PASSWORD, $pass)) {
+        http_response_code(401);
+        echo json_encode(['status' => 'error', 'success' => false, 'message' => 'كلمة مرور لوحة التحكم غير صحيحة.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
+
 $rawInput = file_get_contents('php://input');
 $data = json_decode((string)$rawInput, true);
 if (!is_array($data)) {
@@ -136,6 +150,9 @@ if (!is_array($data)) {
 
 $allowedActions = [
     'register',
+    'admin_stats',
+    'list_users',
+    'delete_user',
     'deposit',
     'withdraw',
     'search',
@@ -157,7 +174,130 @@ try {
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
     $deviceCols = detectDeviceColumns($columns);
 
-    // --- تحميل الرسالة الترحيبية ---
+    if ($action === 'admin_stats') {
+        requireAdminPassword($data);
+        $hasStatus = in_array('status', $columns, true);
+
+        $activeCountSql = $hasStatus
+            ? "SELECT COUNT(*) FROM users WHERE COALESCE(status, 'active') NOT IN ('blocked', 'banned')"
+            : "SELECT COUNT(*) FROM users";
+        $activeUsers = (int)$pdo->query($activeCountSql)->fetchColumn();
+
+        $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+
+        $totalBalance = 0.0;
+        if ($balanceCol !== null) {
+            $totalBalance = (float)$pdo->query("SELECT COALESCE(SUM({$balanceCol}), 0) FROM users")->fetchColumn();
+        }
+
+        echo json_encode([
+            'status'        => 'success',
+            'success'       => true,
+            'active_users'  => $activeUsers,
+            'total_users'   => $totalUsers,
+            'total_balance' => $totalBalance,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($action === 'list_users') {
+        requireAdminPassword($data);
+        $search = trim((string)($data['search'] ?? ''));
+
+        $selectCols = ['id', 'account_number', "{$nameColumn} AS username"];
+        if (in_array('plain_password', $columns, true)) {
+            $selectCols[] = 'plain_password';
+        }
+        if (in_array('status', $columns, true)) {
+            $selectCols[] = 'status';
+        } else {
+            $selectCols[] = "'active' AS status";
+        }
+        if ($balanceCol !== null) {
+            $selectCols[] = "{$balanceCol} AS balance";
+        } else {
+            $selectCols[] = "0 AS balance";
+        }
+
+        if ($search !== '') {
+            $stmt = $pdo->prepare("
+                SELECT " . implode(', ', $selectCols) . "
+                FROM users
+                WHERE account_number ILIKE :s OR {$nameColumn} ILIKE :s
+                ORDER BY id DESC
+                LIMIT 300
+            ");
+            $stmt->execute([':s' => '%' . $search . '%']);
+        } else {
+            $stmt = $pdo->query("
+                SELECT " . implode(', ', $selectCols) . "
+                FROM users
+                ORDER BY id DESC
+                LIMIT 300
+            ");
+        }
+
+        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($users as &$u) {
+            if (!array_key_exists('plain_password', $u) || $u['plain_password'] === null || $u['plain_password'] === '') {
+                $u['plain_password'] = 'غير محفوظ';
+            }
+            $u['balance'] = (float)($u['balance'] ?? 0);
+            $u['status'] = (string)($u['status'] ?? 'active');
+        }
+        unset($u);
+
+        echo json_encode([
+            'status'  => 'success',
+            'success' => true,
+            'users'   => $users,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($action === 'delete_user') {
+        requireAdminPassword($data);
+        $query = trim((string)($data['account_number'] ?? $data['query'] ?? $data['username'] ?? ''));
+        if ($query === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل رقم الحساب أو اسم المستخدم للحذف.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $user = findUserByQuery($pdo, $columns, $query, $nameColumn, $balanceCol);
+        if (!$user) {
+            http_response_code(404);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'المستخدم غير موجود.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $pdo->beginTransaction();
+
+        foreach (['user_devices', 'devices'] as $tbl) {
+            $exists = $pdo->prepare("SELECT to_regclass(:t)");
+            $exists->execute([':t' => 'public.' . $tbl]);
+            if ($exists->fetchColumn()) {
+                $delDev = $pdo->prepare("DELETE FROM {$tbl} WHERE user_id = :uid OR account_number = :acc");
+                $delDev->execute([':uid' => $user['id'], ':acc' => $user['account_number']]);
+            }
+        }
+
+        $del = $pdo->prepare("DELETE FROM users WHERE id = :id");
+        $del->execute([':id' => $user['id']]);
+
+        $pdo->commit();
+
+        echo json_encode([
+            'status'         => 'success',
+            'success'        => true,
+            'action'         => 'delete_user',
+            'message'        => 'تم حذف الحساب بنجاح.',
+            'account_number' => (string)$user['account_number'],
+            'username'       => (string)$user['username'],
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if ($action === 'load_welcome_message') {
         ensureWelcomeMessageTable($pdo);
         $stmt = $pdo->query("SELECT id, title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1");
@@ -166,7 +306,7 @@ try {
         if (!$row) {
             $pdo->exec("
                 INSERT INTO welcome_message (title, message, is_active)
-                VALUES ('أهلاً بك', 'مرحباً بك في Meka Pro، نتمنى لك تجربة سعيدة!', 0)
+                VALUES ('أهلاً بك', 'مرحباً بك في دولة ماكس!', 0)
             ");
             $stmt = $pdo->query("SELECT id, title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1");
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -182,7 +322,6 @@ try {
         exit;
     }
 
-    // --- حفظ / تفعيل الرسالة الترحيبية ---
     if ($action === 'update_welcome_message') {
         ensureWelcomeMessageTable($pdo);
         $title = trim((string)($data['title'] ?? 'أهلاً بك'));
@@ -229,7 +368,6 @@ try {
         exit;
     }
 
-    // --- جلب الرسالة الترحيبية للتطبيق ---
     if ($action === 'get_welcome_message') {
         ensureWelcomeMessageTable($pdo);
         $stmt = $pdo->query("SELECT title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1");
@@ -255,7 +393,6 @@ try {
         exit;
     }
 
-    // --- بحث عن مستخدم ---
     if ($action === 'search') {
         $query = trim((string)($data['query'] ?? $data['account_number'] ?? $data['username'] ?? ''));
         if ($query === '') {
@@ -286,6 +423,7 @@ try {
             'message'        => 'تم العثور على المستخدم.',
             'account_number' => (string)$user['account_number'],
             'username'       => (string)$user['username'],
+            'plain_password' => (string)($user['plain_password'] ?? 'غير محفوظ'),
             'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : null,
             'user_status'    => (string)($user['status'] ?? 'active'),
             'device'         => $deviceInfo,
@@ -294,7 +432,6 @@ try {
         exit;
     }
 
-    // --- حظر / فك حظر ---
     if ($action === 'ban' || $action === 'unban') {
         if (!in_array('status', $columns, true)) {
             http_response_code(400);
@@ -333,7 +470,6 @@ try {
         exit;
     }
 
-    // --- فك ارتباط الجهاز ---
     if ($action === 'unbind_device') {
         $query = trim((string)($data['account_number'] ?? $data['query'] ?? $data['username'] ?? ''));
         if ($query === '') {
@@ -384,7 +520,6 @@ try {
         exit;
     }
 
-    // --- شحن أو سحب رصيد ---
     if ($action === 'deposit' || $action === 'withdraw') {
         $accountNumber = trim((string)($data['account_number'] ?? ''));
         $amountRaw = $data['amount'] ?? null;
@@ -463,10 +598,9 @@ try {
         exit;
     }
 
-    // --- إنشاء حساب جديد (register) ---
     $username = trim((string)($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? ''));
     $password = (string)($data['password'] ?? $data['pass'] ?? '');
-    $welcomeMessage = trim((string)($data['welcome_message'] ?? 'أهلاً بك في Meka Pro! تم تفعيل حسابك بنجاح برصيد 5 مليار.'));
+    $welcomeMessage = trim((string)($data['welcome_message'] ?? 'أهلاً بك في دولة ماكس! تم تفعيل حسابك بنجاح برصيد 5 مليار.'));
     $accountType = trim((string)($data['account_type'] ?? 'savings'));
     if (!in_array($accountType, ['savings', 'current', 'premium'], true)) {
         $accountType = 'savings';
