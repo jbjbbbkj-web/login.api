@@ -1,6 +1,6 @@
 <?php
 // ================================================================
-// 𝐌𝐞𝐤𝐚 𝐏𝐫𝐨 - API Backend (PostgreSQL / PDO + إنشاء جداول تلقائي)
+// 𝐌𝐞𝐤𝐚 𝐏𝐫𝐨 - API Backend (PostgreSQL / PDO + إنشاء وإصلاح الجداول تلقائي)
 // ================================================================
 
 header("Content-Type: application/json; charset=utf-8");
@@ -66,8 +66,9 @@ if (!($pdo instanceof PDO)) {
     }
 }
 
-// ==================== إنشاء الجداول تلقائياً ====================
+// ==================== إنشاء وإصلاح الجداول تلقائياً ====================
 function ensureTablesExist(PDO $pdo): void {
+    // --- إنشاء الجداول إن لم تكن موجودة ---
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS users (
             id SERIAL PRIMARY KEY,
@@ -121,8 +122,38 @@ function ensureTablesExist(PDO $pdo): void {
         );
     ");
 
-    $pdo->exec("ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS free_mode SMALLINT NOT NULL DEFAULT 0");
+    // --- ✅ إصلاح الجداول الموجودة مسبقاً بإضافة الأعمدة الناقصة ---
+    $alterStatements = [
+        "ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS current_version VARCHAR(20) NOT NULL DEFAULT '1.0'",
+        "ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS disabled_version VARCHAR(20) DEFAULT ''",
+        "ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS free_mode SMALLINT NOT NULL DEFAULT 0",
 
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS plain_password VARCHAR(255) DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_type VARCHAR(20) DEFAULT 'savings'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS reference_number VARCHAR(50) DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS full_account_number VARCHAR(100) DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS balance NUMERIC(15,2) DEFAULT 0.00",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_balance NUMERIC(15,2) DEFAULT 0.00",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'active'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS device_id VARCHAR(255) DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(20) DEFAULT 'client'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
+
+        "ALTER TABLE transactions ADD COLUMN IF NOT EXISTS description VARCHAR(255) DEFAULT NULL",
+        "ALTER TABLE transactions ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
+
+        "ALTER TABLE welcome_message ADD COLUMN IF NOT EXISTS is_active SMALLINT DEFAULT 0",
+        "ALTER TABLE welcome_message ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
+
+        "ALTER TABLE agent_daily_logs ADD COLUMN IF NOT EXISTS target_account VARCHAR(64) DEFAULT ''",
+        "ALTER TABLE agent_daily_logs ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+    ];
+
+    foreach ($alterStatements as $sql) {
+        try { $pdo->exec($sql); } catch (Throwable $e) { /* تجاهل */ }
+    }
+
+    // --- التأكد من وجود صف واحد في app_settings ---
     $chk = $pdo->query("SELECT id FROM app_settings LIMIT 1")->fetch();
     if (!$chk) {
         $pdo->exec("INSERT INTO app_settings (current_version, disabled_version, free_mode) VALUES ('1.0', '', 0)");
@@ -149,10 +180,12 @@ function logAgentActivity(PDO $pdo, $agent_acc, $type, $amount = 0.00, $target_a
 }
 
 function isFreeModeActive(PDO $pdo) {
-    $r = $pdo->query("SELECT free_mode FROM app_settings LIMIT 1");
-    if ($r && $row = $r->fetch()) {
-        return intval($row['free_mode'] ?? 0) === 1;
-    }
+    try {
+        $r = $pdo->query("SELECT free_mode FROM app_settings LIMIT 1");
+        if ($r && $row = $r->fetch()) {
+            return intval($row['free_mode'] ?? 0) === 1;
+        }
+    } catch (Throwable $e) { /* تجاهل */ }
     return false;
 }
 
