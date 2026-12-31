@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Meka Pro — إنشاء حساب ولوحة التحكم</title>
+  <title>نسخة ماكس برو — إنشاء حساب جديد</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -11,16 +11,12 @@
     :root {
       --bg-deep: #071318;
       --bg-mid: #0c2b30;
-      --surface: #11262e;
-      --surface-elev: #173440;
       --border: rgba(45, 212, 191, 0.22);
       --text: #f1fbf9;
       --muted: #98b9bd;
       --teal: #14b8a6;
       --emerald: #10b981;
       --amber: #f59e0b;
-      --amber-dark: #d97706;
-      --danger: #ef4444;
       --shadow: 0 26px 65px rgba(0, 0, 0, 0.52);
     }
 
@@ -81,17 +77,18 @@
     }
 
     h1 {
-      margin: 0 0 6px;
+      margin: 0 0 8px;
       text-align: center;
-      font-size: 1.55rem;
+      font-size: 1.38rem;
       font-weight: 800;
       color: #5eead4;
+      line-height: 1.45;
     }
 
     .subtitle {
       margin: 0 0 20px;
       text-align: center;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: var(--muted);
       line-height: 1.6;
     }
@@ -259,10 +256,10 @@
     .alert {
       display: none;
       margin-top: 16px;
-      padding: 13px 14px;
-      border-radius: 12px;
+      padding: 15px 14px;
+      border-radius: 14px;
       font-size: 0.92rem;
-      line-height: 1.65;
+      line-height: 1.75;
       text-align: center;
     }
 
@@ -270,7 +267,7 @@
       display: block;
       background: rgba(16, 185, 129, 0.16);
       border: 1px solid rgba(16, 185, 129, 0.55);
-      color: #a7f3d0;
+      color: #d1fae5;
     }
 
     .alert.error {
@@ -280,17 +277,47 @@
       color: #fecaca;
     }
 
-    .acc-box {
-      margin-top: 10px;
-      padding: 10px;
-      border-radius: 10px;
-      background: rgba(7, 19, 24, 0.82);
-      border: 1px dashed rgba(52, 211, 153, 0.55);
-      font-size: 1.15rem;
+    .congrats-title {
+      font-size: 1.05rem;
       font-weight: 800;
-      letter-spacing: 1.5px;
-      color: #34d399;
+      color: #6ee7b7;
+      margin-bottom: 8px;
+    }
+
+    .receipt-box {
+      margin: 10px 0;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(7, 19, 24, 0.78);
+      border: 1px dashed rgba(52, 211, 153, 0.55);
+      text-align: right;
+      font-size: 0.9rem;
+      color: #ecfdf5;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(148, 210, 200, 0.12);
+    }
+
+    .receipt-row:last-child {
+      border-bottom: none;
+    }
+
+    .receipt-val {
+      font-weight: 800;
+      color: #fcd34d;
       direction: ltr;
+    }
+
+    .slogan-line {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #fde68a;
     }
 
     .copy-btn {
@@ -311,7 +338,6 @@
       color: #e2e8f0;
     }
 
-    /* نافذة كلمة مرور لوحة التحكم */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -381,15 +407,15 @@
   </style>
 </head>
 <body>
-  <!-- البطاقة الرئيسية: إنشاء حساب منفصل + زر لوحة التحكم -->
+  <!-- واجهة إنشاء الحساب الجديد -->
   <div class="card" id="registerCard">
     <div style="text-align:center;">
-      <span class="brand-chip">Meka Pro • حسابات فورية</span>
+      <span class="brand-chip">نسخة ماكس برو</span>
     </div>
-    <h1>إنشاء حساب جديد</h1>
+    <h1>إنشاء حساب جديد لتسجيل الدخول إلى نسخة ماكس برو</h1>
     <p class="subtitle">
-      أدخل اسم المستخدم وكلمة المرور لتفعيل الحساب برصيد افتتاحي
-      <strong>5,000,000,000 (5 مليار)</strong>.
+      أدخل اسم المستخدم وكلمة المرور لتفعيل الحساب برصيد ابتدائي
+      <strong>5 مليار جنيه سوداني</strong>.
     </p>
 
     <form id="registerForm" autocomplete="off">
@@ -399,21 +425,18 @@
       <label for="password">كلمة المرور</label>
       <input type="password" id="password" placeholder="••••" minlength="4" required />
 
-      <label for="welcomeMessage">الرسالة الترحيبية للحساب (اختياري)</label>
-      <input type="text" id="welcomeMessage" placeholder="أهلاً بك في Meka Pro! تم تفعيل حسابك بنجاح." />
-
-      <button type="submit">إنشاء الحساب</button>
+      <button type="submit">إنشاء حساب</button>
     </form>
 
     <div class="card-footer-link">
-      <span style="font-size:0.8rem;color:#94a3b8;">رصيد مبدئي: 5 مليار</span>
+      <span style="font-size:0.8rem;color:#94a3b8;">الرصيد الابتدائي: 5 مليار جنيه سوداني</span>
       <button type="button" class="mini-admin-btn" id="openAdminModalBtn">لوحة التحكم</button>
     </div>
 
     <div id="resultBox" class="alert" role="alert"></div>
   </div>
 
-  <!-- لوحة التحكم الرئيسية (تظهر بعد تسجيل الدخول بكلمة المرور القوية) -->
+  <!-- لوحة التحكم الرئيسية -->
   <div class="card admin-panel-wrap" id="adminCard">
     <div class="admin-top-bar">
       <h1 style="margin:0;font-size:1.3rem;color:#fcd34d;">لوحة التحكم</h1>
@@ -458,7 +481,7 @@
     <div id="adminResultBox" class="alert" role="alert"></div>
   </div>
 
-  <!-- نافذة طلب كلمة مرور لوحة التحكم -->
+  <!-- نافذة كلمة مرور لوحة التحكم -->
   <div class="modal-backdrop" id="adminModal" aria-hidden="true">
     <div class="modal-card">
       <h2>دخول لوحة التحكم</h2>
@@ -500,6 +523,53 @@
       });
     });
 
+    function renderRegisterSuccess(data, submittedUsername, submittedPassword) {
+      const acc = String(data.account_number || '').trim();
+      const uname = String(data.username || submittedUsername || '').trim();
+      const pass = String(submittedPassword || '').trim();
+
+      resultBox.className = 'alert success';
+      resultBox.style.display = 'block';
+      resultBox.innerHTML = '';
+
+      const title = document.createElement('div');
+      title.className = 'congrats-title';
+      title.textContent = 'تهانينا، لقد تم إنشاء حسابك بنجاح.';
+      resultBox.appendChild(title);
+
+      const box = document.createElement('div');
+      box.className = 'receipt-box';
+      box.innerHTML = `
+        <div class="receipt-row"><span>اسم المستخدم:</span><span class="receipt-val">${uname}</span></div>
+        <div class="receipt-row"><span>رقم الحساب:</span><span class="receipt-val">${acc}</span></div>
+        <div class="receipt-row"><span>كلمة المرور:</span><span class="receipt-val">${pass}</span></div>
+        <div class="receipt-row"><span>رصيدك الابتدائي:</span><span class="receipt-val">5 مليار جنيه سوداني</span></div>
+      `;
+      resultBox.appendChild(box);
+
+      const slogan = document.createElement('div');
+      slogan.className = 'slogan-line';
+      slogan.textContent = 'شكراً لثقتكم بنا في نسخة ماكس برو، نحن نصنع المستحيل.';
+      resultBox.appendChild(slogan);
+
+      if (acc) {
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = 'نسخ رقم الحساب';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(acc);
+            copyBtn.textContent = 'تم النسخ ✅';
+            setTimeout(() => (copyBtn.textContent = 'نسخ رقم الحساب'), 2000);
+          } catch (_) {
+            copyBtn.textContent = 'انسخ الرقم يدوياً';
+          }
+        });
+        resultBox.appendChild(copyBtn);
+      }
+    }
+
     function renderAlert(targetBox, type, data = {}, fallbackMessage = '') {
       targetBox.className = `alert ${type}`;
       targetBox.style.display = 'block';
@@ -508,13 +578,6 @@
       const msgEl = document.createElement('div');
       msgEl.textContent = data.message || fallbackMessage || 'تمت العملية.';
       targetBox.appendChild(msgEl);
-
-      if (type === 'success' && data.welcome_message) {
-        const wEl = document.createElement('div');
-        wEl.className = 'meta-line';
-        wEl.textContent = `الرسالة الترحيبية: ${data.welcome_message}`;
-        targetBox.appendChild(wEl);
-      }
 
       if (type === 'success' && data.username) {
         const uEl = document.createElement('div');
@@ -547,28 +610,14 @@
       const acc = String(data.account_number || '').trim();
       if (type === 'success' && acc) {
         const accEl = document.createElement('div');
-        accEl.className = 'acc-box';
-        accEl.textContent = acc;
+        accEl.className = 'receipt-box';
+        accEl.style.textAlign = 'center';
+        accEl.innerHTML = `رقم الحساب: <span class="receipt-val">${acc}</span>`;
         targetBox.appendChild(accEl);
-
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'copy-btn';
-        copyBtn.textContent = 'نسخ رقم الحساب';
-        copyBtn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(acc);
-            copyBtn.textContent = 'تم النسخ ✅';
-            setTimeout(() => (copyBtn.textContent = 'نسخ رقم الحساب'), 2000);
-          } catch (_) {
-            copyBtn.textContent = 'انسخ الرقم يدوياً';
-          }
-        });
-        targetBox.appendChild(copyBtn);
       }
     }
 
-    async function sendAction(triggerBtn, payload, targetBox) {
+    async function sendAction(triggerBtn, payload, targetBox, meta = {}) {
       const originalText = triggerBtn ? triggerBtn.textContent : '';
       if (triggerBtn) {
         triggerBtn.disabled = true;
@@ -593,9 +642,11 @@
 
         const ok = (response.status >= 200 && response.status < 300) || data.status === 'success';
         if (ok) {
-          renderAlert(targetBox, 'success', data);
           if (payload.action === 'register') {
+            renderRegisterSuccess(data, meta.username, meta.password);
             registerForm.reset();
+          } else {
+            renderAlert(targetBox, 'success', data);
           }
           return data;
         } else {
@@ -613,7 +664,6 @@
       }
     }
 
-    // فتح نافذة كلمة مرور لوحة التحكم
     document.getElementById('openAdminModalBtn').addEventListener('click', () => {
       modalAlertBox.style.display = 'none';
       document.getElementById('adminPasswordInput').value = '';
@@ -643,19 +693,14 @@
       resultBox.style.display = 'none';
     });
 
-    // إنشاء حساب جديد (رصيد 5 مليار من register.php)
     registerForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const btn = registerForm.querySelector('button[type="submit"]');
       const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value;
-      const welcomeInput = document.getElementById('welcomeMessage').value.trim();
-      const payload = { action: 'register', username, password };
-      if (welcomeInput) payload.welcome_message = welcomeInput;
-      sendAction(btn, payload, resultBox);
+      sendAction(btn, { action: 'register', username, password }, resultBox, { username, password });
     });
 
-    // عمليات لوحة التحكم
     document.getElementById('depositBtn').addEventListener('click', (e) => {
       sendAction(e.currentTarget, {
         action: 'deposit',
