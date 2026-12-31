@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>إنشاء حساب جديد</title>
+  <title>إدارة الحسابات والرصيد</title>
   <style>
     * {
       box-sizing: border-box;
@@ -23,39 +23,71 @@
 
     .card {
       width: 100%;
-      max-width: 400px;
+      max-width: 430px;
       background: rgba(19, 34, 56, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.18);
       border-radius: 18px;
-      padding: 28px 22px;
+      padding: 26px 22px;
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
     }
 
     h1 {
-      margin: 0 0 8px;
+      margin: 0 0 6px;
       text-align: center;
-      font-size: 1.55rem;
+      font-size: 1.45rem;
       color: #38bdf8;
     }
 
     .subtitle {
-      margin: 0 0 22px;
+      margin: 0 0 18px;
       text-align: center;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: #94a3b8;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
     }
 
     label {
       display: block;
       margin-bottom: 6px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: #cbd5e1;
     }
 
     input {
       width: 100%;
       padding: 12px 14px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       border-radius: 10px;
       border: 1px solid #334155;
       background: #0f172a;
@@ -79,15 +111,10 @@
       font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
-      transition: opacity 0.2s, transform 0.1s;
     }
 
-    button[type="submit"]:hover {
-      opacity: 0.94;
-    }
-
-    button[type="submit"]:active {
-      transform: scale(0.99);
+    button[type="submit"].withdraw-btn {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
     }
 
     button[type="submit"]:disabled {
@@ -125,9 +152,9 @@
       border-radius: 8px;
       background: rgba(15, 23, 42, 0.75);
       border: 1px dashed rgba(52, 211, 153, 0.5);
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: 700;
-      letter-spacing: 2px;
+      letter-spacing: 1.5px;
       color: #34d399;
       direction: ltr;
     }
@@ -142,49 +169,79 @@
       font-size: 0.85rem;
       cursor: pointer;
     }
-
-    .copy-btn:hover {
-      background: rgba(16, 185, 129, 0.32);
-    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>إنشاء حساب جديد</h1>
-    <p class="subtitle">أدخل اسم المستخدم وكلمة المرور للحصول على رقم حساب</p>
+    <h1>إدارة الحسابات</h1>
+    <p class="subtitle">إنشاء حساب جديد، شحن رصيد، أو سحب رصيد من نفس الصفحة</p>
 
-    <form id="registerForm" autocomplete="off">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="register">إنشاء حساب</button>
+      <button type="button" class="tab-btn" data-tab="deposit">شحن رصيد</button>
+      <button type="button" class="tab-btn" data-tab="withdraw">سحب رصيد</button>
+    </div>
+
+    <form id="registerForm" class="panel active" autocomplete="off">
       <label for="username">اسم المستخدم</label>
-      <input
-        type="text"
-        id="username"
-        name="username"
-        placeholder="مثال: AbdulAzizYahya66"
-        required
-      />
+      <input type="text" id="username" placeholder="مثال: AbdulAzizYahya66" required />
 
       <label for="password">كلمة المرور</label>
-      <input
-        type="password"
-        id="password"
-        name="password"
-        placeholder="••••"
-        minlength="4"
-        required
-      />
+      <input type="password" id="password" placeholder="••••" minlength="4" required />
 
-      <button type="submit" id="submitBtn">إنشاء الحساب</button>
+      <button type="submit">إنشاء الحساب</button>
+    </form>
+
+    <form id="depositForm" class="panel" autocomplete="off">
+      <label for="depAccount">رقم الحساب</label>
+      <input type="text" id="depAccount" placeholder="مثال: 1234567" required />
+
+      <label for="depAmount">مبلغ الشحن</label>
+      <input type="number" id="depAmount" step="0.01" min="0.01" placeholder="1000" required />
+
+      <label for="depNote">ملاحظة (اختياري)</label>
+      <input type="text" id="depNote" placeholder="شحن رصيد" />
+
+      <button type="submit">تأكيد الشحن</button>
+    </form>
+
+    <form id="withdrawForm" class="panel" autocomplete="off">
+      <label for="wdAccount">رقم الحساب</label>
+      <input type="text" id="wdAccount" placeholder="مثال: 1234567" required />
+
+      <label for="wdAmount">مبلغ السحب</label>
+      <input type="number" id="wdAmount" step="0.01" min="0.01" placeholder="500" required />
+
+      <label for="wdNote">ملاحظة (اختياري)</label>
+      <input type="text" id="wdNote" placeholder="سحب رصيد" />
+
+      <button type="submit" class="withdraw-btn">تأكيد السحب</button>
     </form>
 
     <div id="resultBox" class="alert" role="alert"></div>
   </div>
 
   <script>
-    const form = document.getElementById('registerForm');
-    const submitBtn = document.getElementById('submitBtn');
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = {
+      register: document.getElementById('registerForm'),
+      deposit: document.getElementById('depositForm'),
+      withdraw: document.getElementById('withdrawForm'),
+    };
     const resultBox = document.getElementById('resultBox');
 
-    function showBox(type, message, accountNumber = '') {
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabs.forEach((b) => b.classList.toggle('active', b === btn));
+        Object.entries(panels).forEach(([key, el]) => {
+          el.classList.toggle('active', key === target);
+        });
+        resultBox.style.display = 'none';
+      });
+    });
+
+    function showBox(type, message, accountNumber = '', balance = null) {
       resultBox.className = `alert ${type}`;
       resultBox.style.display = 'block';
       resultBox.innerHTML = '';
@@ -192,6 +249,13 @@
       const msgEl = document.createElement('div');
       msgEl.textContent = message;
       resultBox.appendChild(msgEl);
+
+      if (type === 'success' && balance !== null && balance !== undefined) {
+        const balEl = document.createElement('div');
+        balEl.style.marginTop = '8px';
+        balEl.textContent = `الرصيد الحالي: ${Number(balance).toLocaleString('en-US')}`;
+        resultBox.appendChild(balEl);
+      }
 
       if (type === 'success' && accountNumber) {
         const accEl = document.createElement('div');
@@ -216,32 +280,18 @@
       }
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      const username = document.getElementById('username').value.trim();
-      const password = document.getElementById('password').value;
-
-      if (!username || !password) {
-        showBox('error', 'الرجاء إدخال اسم المستخدم وكلمة المرور.');
-        return;
-      }
-
-      if (password.length < 4) {
-        showBox('error', 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'جاري إنشاء الحساب...';
-      resultBox.className = 'alert';
+    async function sendAction(form, payload) {
+      const btn = form.querySelector('button[type="submit"]');
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'جاري التنفيذ...';
       resultBox.style.display = 'none';
 
       try {
         const response = await fetch('/register.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
+          body: JSON.stringify(payload),
         });
 
         const rawText = await response.text();
@@ -252,24 +302,43 @@
           data = { status: 'error', message: rawText || 'استجابة غير متوقعة من السيرفر.' };
         }
 
-        const isSuccess =
-          (response.status >= 200 && response.status < 300) ||
-          data.status === 'success';
-
-        if (isSuccess) {
-          const acc = String(data.account_number || data.user?.account_number || '').trim();
-          const msg = data.message || 'تم إنشاء الحساب بنجاح.';
-          showBox('success', msg, acc);
-          form.reset();
+        const ok = (response.status >= 200 && response.status < 300) || data.status === 'success';
+        if (ok) {
+          const acc = String(data.account_number || payload.account_number || '').trim();
+          showBox('success', data.message || 'تمت العملية بنجاح.', acc, data.balance);
+          if (payload.action === 'register') form.reset();
         } else {
-          showBox('error', `خطأ (HTTP ${response.status}): ${data.message || 'تعذر إنشاء الحساب.'}`);
+          showBox('error', `خطأ (HTTP ${response.status}): ${data.message || 'تعذر تنفيذ العملية.'}`);
         }
-      } catch (err) {
+      } catch (_) {
         showBox('error', 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
       } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'إنشاء الحساب';
+        btn.disabled = false;
+        btn.textContent = originalText;
       }
+    }
+
+    panels.register.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      sendAction(panels.register, { action: 'register', username, password });
+    });
+
+    panels.deposit.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const account_number = document.getElementById('depAccount').value.trim();
+      const amount = document.getElementById('depAmount').value;
+      const note = document.getElementById('depNote').value.trim();
+      sendAction(panels.deposit, { action: 'deposit', account_number, amount, note });
+    });
+
+    panels.withdraw.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const account_number = document.getElementById('wdAccount').value.trim();
+      const amount = document.getElementById('wdAmount').value;
+      const note = document.getElementById('wdNote').value.trim();
+      sendAction(panels.withdraw, { action: 'withdraw', account_number, amount, note });
     });
   </script>
 </body>
