@@ -17,38 +17,34 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 require_once __DIR__ . '/db.php';
 
-// قراءة البيانات سواء من JSON أو Form Data
 $rawInput = file_get_contents('php://input');
 $data = json_decode($rawInput, true);
 if (!is_array($data)) {
     $data = $_POST;
 }
 
-$loginId  = trim($data['email'] ?? $data['account_number'] ?? $data['login'] ?? '');
-$password = $data['password'] ?? '';
+$loginId  = trim($data['username'] ?? $data['account_number'] ?? $data['email'] ?? $data['login'] ?? '');
+$password = $data['password'] ?? $data['pass'] ?? '';
 
 if ($loginId === '' || $password === '') {
     http_response_code(400);
     echo json_encode([
         'status' => 'error',
-        'message' => 'الرجاء إدخال البريد الإلكتروني (أو رقم الحساب) وكلمة المرور.'
+        'message' => 'الرجاء إدخال اسم المستخدم (أو رقم الحساب) وكلمة المرور.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 try {
-    // السماح بتسجيل الدخول عبر البريد الإلكتروني أو رقم الحساب
     $stmt = $pdo->prepare("
         SELECT id, account_number, full_name, email, password_hash, created_at
         FROM users
-        WHERE email = :email OR account_number = :account_number
+        WHERE LOWER(full_name) = LOWER(:login_id)
+           OR account_number = :login_id
+           OR LOWER(email) = LOWER(:login_id)
         LIMIT 1
     ");
-    $stmt->execute([
-        ':email'          => strtolower($loginId),
-        ':account_number' => $loginId,
-    ]);
-
+    $stmt->execute([':login_id' => $loginId]);
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
@@ -60,13 +56,14 @@ try {
         exit;
     }
 
-    // إزالة هاش كلمة المرور من الرد
     unset($user['password_hash']);
 
     echo json_encode([
-        'status'  => 'success',
-        'message' => 'تم تسجيل الدخول بنجاح.',
-        'user'    => $user
+        'status'         => 'success',
+        'message'        => 'تم تسجيل الدخول بنجاح.',
+        'account_number' => $user['account_number'],
+        'username'       => $user['full_name'],
+        'user'           => $user
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (PDOException $e) {
