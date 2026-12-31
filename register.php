@@ -23,7 +23,6 @@ if (!is_array($data)) {
     $data = $_POST;
 }
 
-// استقبال اسم المستخدم بأي اسم حقل محتمل من صفحة HTML أو التطبيق
 $username = trim($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? '');
 $password = $data['password'] ?? $data['pass'] ?? '';
 
@@ -45,12 +44,26 @@ if (strlen($password) < 4) {
     exit;
 }
 
-// توليد معرف فريد تلقائياً لحقل email حتى لا يحدث تعارض مع بنية الجدول
-$email = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', $username)) . '@app.local';
+$safeSlug = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', $username));
+if ($safeSlug === '') {
+    $safeSlug = 'user_' . bin2hex(random_bytes(3));
+}
+$email = $safeSlug . '@app.local';
 
 try {
-    // التأكد من عدم تكرار اسم المستخدم
-    $check = $pdo->prepare("SELECT id FROM users WHERE LOWER(full_name) = LOWER(:username) OR email = :email LIMIT 1");
+    // التأكد من وجود الأعمدة المطلوبة أو إنشاء الجدول إذا كان ناقصاً
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            account_number VARCHAR(7) UNIQUE NOT NULL,
+            full_name VARCHAR(150) NOT NULL,
+            email VARCHAR(150) UNIQUE NOT NULL,
+            password_hash VARCHAR(255) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+
+    $check = $pdo->prepare("SELECT id FROM users WHERE LOWER(full_name) = LOWER(:username) OR LOWER(email) = LOWER(:email) LIMIT 1");
     $check->execute([':username' => $username, ':email' => $email]);
 
     if ($check->fetch()) {
@@ -62,7 +75,6 @@ try {
         exit;
     }
 
-    // توليد رقم حساب فريد من 7 أرقام
     do {
         $accountNumber = (string) random_int(1000000, 9999999);
         $checkAcc = $pdo->prepare("SELECT id FROM users WHERE account_number = :acc LIMIT 1");
@@ -95,11 +107,12 @@ try {
         'user'           => $user
     ], JSON_UNESCAPED_UNICODE);
 
-} catch (PDOException $e) {
+} catch (Throwable $e) {
     error_log("register.php error: " . $e->getMessage());
     http_response_code(500);
     echo json_encode([
-        'status' => 'error',
-        'message' => 'حدث خطأ أثناء إنشاء الحساب.'
+        'status'  => 'error',
+        'message' => 'حدث خطأ أثناء إنشاء الحساب.',
+        'debug'   => $e->getMessage()
     ], JSON_UNESCAPED_UNICODE);
 }
