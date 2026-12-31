@@ -34,46 +34,191 @@ function generateReferenceNumber(string $accountNumber): string
     return $prefixes[array_rand($prefixes)] . $accountNumber . '0001';
 }
 
+function getUsersColumns(PDO $pdo): array
+{
+    $colStmt = $pdo->query("
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users'
+    ");
+    return $colStmt->fetchAll(PDO::FETCH_COLUMN);
+}
+
+function detectBalanceColumn(array $columns): ?string
+{
+    if (in_array('balance', $columns, true)) {
+        return 'balance';
+    }
+    if (in_array('account_balance', $columns, true)) {
+        return 'account_balance';
+    }
+    return null;
+}
+
+function recordTransaction(PDO $pdo, string $accountNumber, float $amount, string $type, string $description): void
+{
+    if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
+        $tx = $pdo->prepare("
+            INSERT INTO transactions (account_number, amount, type, description)
+            VALUES (:acc, :amount, :type, :desc)
+        ");
+        $tx->execute([
+            ':acc'    => $accountNumber,
+            ':amount' => $amount,
+            ':type'   => $type,
+            ':desc'   => $description,
+        ]);
+    }
+}
+
 $rawInput = file_get_contents('php://input');
 $data = json_decode((string)$rawInput, true);
 if (!is_array($data)) {
     $data = $_POST;
 }
 
-$username = trim((string)($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? ''));
-$password = (string)($data['password'] ?? $data['pass'] ?? '');
-$accountType = trim((string)($data['account_type'] ?? 'savings'));
-if (!in_array($accountType, ['savings', 'current', 'premium'], true)) {
-    $accountType = 'savings';
-}
-
-if ($username === '' || $password === '') {
-    http_response_code(400);
-    echo json_encode([
-        'status'  => 'error',
-        'success' => false,
-        'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-if (mb_strlen($password) < 4) {
-    http_response_code(400);
-    echo json_encode([
-        'status'  => 'error',
-        'success' => false,
-        'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
+$action = strtolower(trim((string)($data['action'] ?? 'register')));
+if (!in_array($action, ['register', 'deposit', 'withdraw'], true)) {
+    $action = 'register';
 }
 
 try {
-    $colStmt = $pdo->query("
-        SELECT column_name
-        FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'users'
-    ");
-    $columns = $colStmt->fetchAll(PDO::FETCH_COLUMN);
+    $columns = getUsersColumns($pdo);
+    $balanceCol = detectBalanceColumn($columns);
+
+    if ($action === 'deposit' || $action === 'withdraw') {
+        $accountNumber = trim((string)($data['account_number'] ?? ''));
+        $amountRaw = $data['amount'] ?? null;
+        $note = trim((string)($data['note'] ?? ''));
+
+        if ($accountNumber === '' || !is_numeric($amountRaw) || (float)$amountRaw <= 0) {
+            http_response_code(400);
+            echo json_encode([
+                'status'  => 'error',
+                'success' => false,
+                'message' => 'أدخل رقم الحساب ومبلغاً صحيحاً أكبر من صفر.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($balanceCol === null) {
+            http_response_code(500);
+            echo json_encode([
+                'status'  => 'error',
+                'success' => false,
+                'message' => 'عمود الرصيد غير موجود في جدول users.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $amount = round((float)$amountRaw, 2);
+
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("
+            SELECT id, account_number, {$balanceCol} AS balance" .
+            (in_array('status', $columns, true) ? ", status" : "") . "
+            FROM users
+            WHERE account_number = :acc
+            FOR UPDATE
+        ");
+        $stmt->execute([':acc' => $accountNumber]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$user) {
+            $pdo->rollBack();
+            http_response_code(404);
+            echo json_encode([
+                'status'  => 'error',
+                'success' => false,
+                'message' => 'رقم الحساب غير موجود.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if (isset($user['status']) && in_array((string)$user['status'], ['blocked', 'banned'], true)) {
+            $pdo->rollBack();
+            http_response_code(403);
+            echo json_encode([
+                'status'  => 'error',
+                'success' => false,
+                'message' => 'هذا الحساب محظور ولا يمكن تنفيذ عمليات عليه.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $currentBalance = (float)$user['balance'];
+
+        if ($action === 'withdraw' && $currentBalance < $amount) {
+            $pdo->rollBack();
+            http_response_code(400);
+            echo json_encode([
+                'status'  => 'error',
+                'success' => false,
+                'message' => 'الرصيد غير كافٍ لإتمام السحب.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $newBalance = $action === 'deposit'
+            ? round($currentBalance + $amount, 2)
+            : round($currentBalance - $amount, 2);
+
+        $update = $pdo->prepare("
+            UPDATE users
+            SET {$balanceCol} = :balance
+            WHERE id = :id
+        ");
+        $update->execute([
+            ':balance' => $newBalance,
+            ':id'      => $user['id'],
+        ]);
+
+        $txType = $action === 'deposit' ? 'deposit' : 'withdraw';
+        $defaultDesc = $action === 'deposit' ? 'شحن رصيد من الواجهة' : 'سحب رصيد من الواجهة';
+        recordTransaction($pdo, (string)$user['account_number'], $amount, $txType, $note !== '' ? $note : $defaultDesc);
+
+        $pdo->commit();
+
+        echo json_encode([
+            'status'         => 'success',
+            'success'        => true,
+            'action'         => $action,
+            'message'        => $action === 'deposit' ? 'تم شحن الرصيد بنجاح.' : 'تم سحب الرصيد بنجاح.',
+            'account_number' => (string)$user['account_number'],
+            'amount'         => $amount,
+            'balance'        => $newBalance,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // --- إنشاء حساب جديد (register) ---
+    $username = trim((string)($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? ''));
+    $password = (string)($data['password'] ?? $data['pass'] ?? '');
+    $accountType = trim((string)($data['account_type'] ?? 'savings'));
+    if (!in_array($accountType, ['savings', 'current', 'premium'], true)) {
+        $accountType = 'savings';
+    }
+
+    if ($username === '' || $password === '') {
+        http_response_code(400);
+        echo json_encode([
+            'status'  => 'error',
+            'success' => false,
+            'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if (mb_strlen($password) < 4) {
+        http_response_code(400);
+        echo json_encode([
+            'status'  => 'error',
+            'success' => false,
+            'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
     $passColumn = in_array('password_hash', $columns, true) ? 'password_hash' : 'password';
@@ -144,6 +289,8 @@ try {
         $insertCols
     );
 
+    $pdo->beginTransaction();
+
     $sql = sprintf(
         "INSERT INTO users (%s) VALUES (%s) RETURNING id, account_number, %s AS username",
         implode(', ', $insertCols),
@@ -153,25 +300,17 @@ try {
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
-    $user = $stmt->fetch();
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
-        $tx = $pdo->prepare("
-            INSERT INTO transactions (account_number, amount, type, description)
-            VALUES (:acc, :amount, :type, :desc)
-        ");
-        $tx->execute([
-            ':acc'    => $user['account_number'],
-            ':amount' => $initialBalance,
-            ':type'   => 'deposit',
-            ':desc'   => 'رصيد افتتاحي عند إنشاء الحساب',
-        ]);
-    }
+    recordTransaction($pdo, (string)$user['account_number'], $initialBalance, 'deposit', 'رصيد افتتاحي عند إنشاء الحساب');
+
+    $pdo->commit();
 
     http_response_code(201);
     echo json_encode([
         'status'         => 'success',
         'success'        => true,
+        'action'         => 'register',
         'message'        => 'تم إنشاء الحساب بنجاح.',
         'account_number' => $user['account_number'],
         'username'       => $user['username'],
@@ -182,12 +321,15 @@ try {
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     error_log("register.php error: " . $e->getMessage());
     http_response_code(500);
     echo json_encode([
         'status'  => 'error',
         'success' => false,
-        'message' => 'حدث خطأ أثناء إنشاء الحساب.',
+        'message' => 'حدث خطأ أثناء تنفيذ العملية.',
         'debug'   => $e->getMessage(),
     ], JSON_UNESCAPED_UNICODE);
 }
