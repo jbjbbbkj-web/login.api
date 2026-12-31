@@ -55,6 +55,20 @@ function detectBalanceColumn(array $columns): ?string
     return null;
 }
 
+function detectDeviceColumns(array $columns): array
+{
+    $candidates = [
+        'device_id',
+        'device_token',
+        'device_uuid',
+        'device_hash',
+        'bound_device',
+        'device_name',
+        'fcm_token',
+    ];
+    return array_values(array_intersect($candidates, $columns));
+}
+
 function recordTransaction(PDO $pdo, string $accountNumber, float $amount, string $type, string $description): void
 {
     if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
@@ -71,21 +85,182 @@ function recordTransaction(PDO $pdo, string $accountNumber, float $amount, strin
     }
 }
 
+function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameColumn, ?string $balanceCol): ?array
+{
+    $deviceCols = detectDeviceColumns($columns);
+    $selectCols = ['id', 'account_number', "{$nameColumn} AS username"];
+    if ($balanceCol !== null) {
+        $selectCols[] = "{$balanceCol} AS balance";
+    }
+    if (in_array('status', $columns, true)) {
+        $selectCols[] = 'status';
+    }
+    foreach ($deviceCols as $dc) {
+        $selectCols[] = $dc;
+    }
+
+    $sql = "SELECT " . implode(', ', $selectCols) . "
+            FROM users
+            WHERE account_number = :exact OR LOWER({$nameColumn}) LIKE LOWER(:like)
+            ORDER BY CASE WHEN account_number = :exact THEN 0 ELSE 1 END, id ASC
+            LIMIT 1";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        ':exact' => $query,
+        ':like'  => '%' . $query . '%',
+    ]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ?: null;
+}
+
 $rawInput = file_get_contents('php://input');
 $data = json_decode((string)$rawInput, true);
 if (!is_array($data)) {
     $data = $_POST;
 }
 
+$allowedActions = ['register', 'deposit', 'withdraw', 'search', 'ban', 'unban', 'unbind_device'];
 $action = strtolower(trim((string)($data['action'] ?? 'register')));
-if (!in_array($action, ['register', 'deposit', 'withdraw'], true)) {
+if (!in_array($action, $allowedActions, true)) {
     $action = 'register';
 }
 
 try {
     $columns = getUsersColumns($pdo);
     $balanceCol = detectBalanceColumn($columns);
+    $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
+    $deviceCols = detectDeviceColumns($columns);
 
+    // --- بحث عن مستخدم ---
+    if ($action === 'search') {
+        $query = trim((string)($data['query'] ?? $data['account_number'] ?? $data['username'] ?? ''));
+        if ($query === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل رقم الحساب أو اسم المستخدم للبحث.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $user = findUserByQuery($pdo, $columns, $query, $nameColumn, $balanceCol);
+        if (!$user) {
+            http_response_code(404);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'لم يتم العثور على مستخدم مطابق.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $deviceInfo = null;
+        foreach ($deviceCols as $dc) {
+            if (!empty($user[$dc])) {
+                $deviceInfo = (string)$user[$dc];
+                break;
+            }
+        }
+
+        echo json_encode([
+            'status'         => 'success',
+            'success'        => true,
+            'action'         => 'search',
+            'message'        => 'تم العثور على المستخدم.',
+            'account_number' => (string)$user['account_number'],
+            'username'       => (string)$user['username'],
+            'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : null,
+            'user_status'    => (string)($user['status'] ?? 'active'),
+            'device'         => $deviceInfo,
+            'user'           => $user,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // --- حظر / فك حظر ---
+    if ($action === 'ban' || $action === 'unban') {
+        if (!in_array('status', $columns, true)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'عمود status غير موجود في جدول users.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $query = trim((string)($data['account_number'] ?? $data['query'] ?? $data['username'] ?? ''));
+        if ($query === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل رقم الحساب أو اسم المستخدم.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $user = findUserByQuery($pdo, $columns, $query, $nameColumn, $balanceCol);
+        if (!$user) {
+            http_response_code(404);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'المستخدم غير موجود.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $newStatus = $action === 'ban' ? 'banned' : 'active';
+        $upd = $pdo->prepare("UPDATE users SET status = :status WHERE id = :id");
+        $upd->execute([':status' => $newStatus, ':id' => $user['id']]);
+
+        echo json_encode([
+            'status'         => 'success',
+            'success'        => true,
+            'action'         => $action,
+            'message'        => $action === 'ban' ? 'تم حظر الحساب بنجاح.' : 'تم فك الحظر عن الحساب بنجاح.',
+            'account_number' => (string)$user['account_number'],
+            'username'       => (string)$user['username'],
+            'user_status'    => $newStatus,
+            'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : null,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // --- فك ارتباط الجهاز ---
+    if ($action === 'unbind_device') {
+        $query = trim((string)($data['account_number'] ?? $data['query'] ?? $data['username'] ?? ''));
+        if ($query === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل رقم الحساب أو اسم المستخدم.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $user = findUserByQuery($pdo, $columns, $query, $nameColumn, $balanceCol);
+        if (!$user) {
+            http_response_code(404);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'المستخدم غير موجود.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $pdo->beginTransaction();
+        $cleared = 0;
+
+        if (!empty($deviceCols)) {
+            $sets = array_map(fn($c) => "{$c} = NULL", $deviceCols);
+            $upd = $pdo->prepare("UPDATE users SET " . implode(', ', $sets) . " WHERE id = :id");
+            $upd->execute([':id' => $user['id']]);
+            $cleared += $upd->rowCount();
+        }
+
+        foreach (['user_devices', 'devices'] as $tbl) {
+            $exists = $pdo->prepare("SELECT to_regclass(:t)");
+            $exists->execute([':t' => 'public.' . $tbl]);
+            if ($exists->fetchColumn()) {
+                $del = $pdo->prepare("DELETE FROM {$tbl} WHERE user_id = :uid OR account_number = :acc");
+                $del->execute([':uid' => $user['id'], ':acc' => $user['account_number']]);
+                $cleared += $del->rowCount();
+            }
+        }
+
+        $pdo->commit();
+
+        echo json_encode([
+            'status'         => 'success',
+            'success'        => true,
+            'action'         => 'unbind_device',
+            'message'        => 'تم فك ارتباط الجهاز بنجاح.',
+            'account_number' => (string)$user['account_number'],
+            'username'       => (string)$user['username'],
+            'cleared_records'=> $cleared,
+            'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : null,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // --- شحن أو سحب رصيد ---
     if ($action === 'deposit' || $action === 'withdraw') {
         $accountNumber = trim((string)($data['account_number'] ?? ''));
         $amountRaw = $data['amount'] ?? null;
@@ -93,21 +268,13 @@ try {
 
         if ($accountNumber === '' || !is_numeric($amountRaw) || (float)$amountRaw <= 0) {
             http_response_code(400);
-            echo json_encode([
-                'status'  => 'error',
-                'success' => false,
-                'message' => 'أدخل رقم الحساب ومبلغاً صحيحاً أكبر من صفر.'
-            ], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل رقم الحساب ومبلغاً صحيحاً أكبر من صفر.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
         if ($balanceCol === null) {
             http_response_code(500);
-            echo json_encode([
-                'status'  => 'error',
-                'success' => false,
-                'message' => 'عمود الرصيد غير موجود في جدول users.'
-            ], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'عمود الرصيد غير موجود في جدول users.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
@@ -128,35 +295,22 @@ try {
         if (!$user) {
             $pdo->rollBack();
             http_response_code(404);
-            echo json_encode([
-                'status'  => 'error',
-                'success' => false,
-                'message' => 'رقم الحساب غير موجود.'
-            ], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'رقم الحساب غير موجود.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
         if (isset($user['status']) && in_array((string)$user['status'], ['blocked', 'banned'], true)) {
             $pdo->rollBack();
             http_response_code(403);
-            echo json_encode([
-                'status'  => 'error',
-                'success' => false,
-                'message' => 'هذا الحساب محظور ولا يمكن تنفيذ عمليات عليه.'
-            ], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'هذا الحساب محظور ولا يمكن تنفيذ عمليات عليه.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
         $currentBalance = (float)$user['balance'];
-
         if ($action === 'withdraw' && $currentBalance < $amount) {
             $pdo->rollBack();
             http_response_code(400);
-            echo json_encode([
-                'status'  => 'error',
-                'success' => false,
-                'message' => 'الرصيد غير كافٍ لإتمام السحب.'
-            ], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'الرصيد غير كافٍ لإتمام السحب.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
@@ -164,15 +318,8 @@ try {
             ? round($currentBalance + $amount, 2)
             : round($currentBalance - $amount, 2);
 
-        $update = $pdo->prepare("
-            UPDATE users
-            SET {$balanceCol} = :balance
-            WHERE id = :id
-        ");
-        $update->execute([
-            ':balance' => $newBalance,
-            ':id'      => $user['id'],
-        ]);
+        $update = $pdo->prepare("UPDATE users SET {$balanceCol} = :balance WHERE id = :id");
+        $update->execute([':balance' => $newBalance, ':id' => $user['id']]);
 
         $txType = $action === 'deposit' ? 'deposit' : 'withdraw';
         $defaultDesc = $action === 'deposit' ? 'شحن رصيد من الواجهة' : 'سحب رصيد من الواجهة';
@@ -195,6 +342,7 @@ try {
     // --- إنشاء حساب جديد (register) ---
     $username = trim((string)($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? ''));
     $password = (string)($data['password'] ?? $data['pass'] ?? '');
+    $welcomeMessage = trim((string)($data['welcome_message'] ?? 'أهلاً بك في Meka Pro! تم تفعيل حسابك بنجاح.'));
     $accountType = trim((string)($data['account_type'] ?? 'savings'));
     if (!in_array($accountType, ['savings', 'current', 'premium'], true)) {
         $accountType = 'savings';
@@ -202,37 +350,23 @@ try {
 
     if ($username === '' || $password === '') {
         http_response_code(400);
-        echo json_encode([
-            'status'  => 'error',
-            'success' => false,
-            'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
-        ], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['status' => 'error', 'success' => false, 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
     if (mb_strlen($password) < 4) {
         http_response_code(400);
-        echo json_encode([
-            'status'  => 'error',
-            'success' => false,
-            'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
-        ], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['status' => 'error', 'success' => false, 'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
-    $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
     $passColumn = in_array('password_hash', $columns, true) ? 'password_hash' : 'password';
 
     $check = $pdo->prepare("SELECT id FROM users WHERE LOWER({$nameColumn}) = LOWER(:username) LIMIT 1");
     $check->execute([':username' => $username]);
-
     if ($check->fetch()) {
         http_response_code(409);
-        echo json_encode([
-            'status'  => 'error',
-            'success' => false,
-            'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'
-        ], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['status' => 'error', 'success' => false, 'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -245,7 +379,7 @@ try {
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     $referenceNumber = generateReferenceNumber($accountNumber);
     $fullAccountNumber = $accountNumber . '0001';
-    $initialBalance = 1000000000.00; // مليار
+    $initialBalance = 1000000000.00;
 
     $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
     $blockedUsers = 0;
@@ -272,6 +406,7 @@ try {
         'account_balance'     => [':account_balance', $initialBalance],
         'status'              => [':status', $newStatus],
         'role'                => [':role', 'client'],
+        'welcome_message'     => [':welcome_message', $welcomeMessage],
     ];
 
     foreach ($optionalMap as $col => [$placeholder, $val]) {
@@ -308,16 +443,17 @@ try {
 
     http_response_code(201);
     echo json_encode([
-        'status'         => 'success',
-        'success'        => true,
-        'action'         => 'register',
-        'message'        => 'تم إنشاء الحساب بنجاح.',
-        'account_number' => $user['account_number'],
-        'username'       => $user['username'],
-        'balance'        => $initialBalance,
-        'account_type'   => $accountType,
-        'status_user'    => $newStatus,
-        'user'           => $user
+        'status'          => 'success',
+        'success'         => true,
+        'action'          => 'register',
+        'message'         => 'تم إنشاء الحساب بنجاح.',
+        'welcome_message' => $welcomeMessage,
+        'account_number'  => $user['account_number'],
+        'username'        => $user['username'],
+        'balance'         => $initialBalance,
+        'account_type'    => $accountType,
+        'status_user'     => $newStatus,
+        'user'            => $user,
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
