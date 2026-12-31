@@ -1,4 +1,4 @@
-here<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -21,7 +21,6 @@ here<!DOCTYPE html>
       color: #e5e7eb;
     }
 
-    /* بطاقة إنشاء الحساب */
     .register-card {
       width: 100%;
       max-width: 420px;
@@ -59,7 +58,6 @@ here<!DOCTYPE html>
       font-size: 1.5rem;
       font-weight: 800;
       color: #34d399;
-      letter-spacing: 0;
     }
 
     .register-inner {
@@ -150,7 +148,6 @@ here<!DOCTYPE html>
       color: #bbf7d0;
     }
 
-    /* نافذة التحقق الحسابي (ذهبية) */
     .captcha-backdrop {
       position: fixed;
       inset: 0;
@@ -265,7 +262,6 @@ here<!DOCTYPE html>
       cursor: pointer;
     }
 
-    /* نافذة النجاح (أعلى طبقة) */
     .success-backdrop {
       position: fixed;
       inset: 0;
@@ -385,7 +381,6 @@ here<!DOCTYPE html>
     }
     .success-btn:hover { background: #16c91c; }
 
-    /* لوحة التحكم */
     .admin-entry { margin-top: 10px; display: flex; justify-content: center; }
     .mini-admin-btn {
       background: rgba(34, 197, 94, 0.12);
@@ -844,9 +839,7 @@ here<!DOCTYPE html>
           const savedAcc = String(data.account_number);
           const savedBal = Number(data.balance || 0);
 
-          // 1) أغلق الذهبية
           closeCaptcha();
-          // 2) انتظر قليلاً ثم افتح نافذة النجاح
           setTimeout(() => {
             showSuccessPopup(savedAcc, savedPass, savedBal);
           }, 150);
