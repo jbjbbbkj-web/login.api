@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>إنشاء حساب جديد</title>
+  <title>إنشاء حساب جديد — Meka Pro</title>
   <style>
     * {
       box-sizing: border-box;
@@ -23,9 +23,9 @@
 
     .card {
       width: 100%;
-      max-width: 400px;
-      background: rgba(19, 34, 56, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.18);
+      max-width: 410px;
+      background: rgba(19, 34, 56, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.22);
       border-radius: 18px;
       padding: 28px 22px;
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
@@ -52,7 +52,7 @@
       color: #cbd5e1;
     }
 
-    input {
+    input, select {
       width: 100%;
       padding: 12px 14px;
       margin-bottom: 16px;
@@ -65,7 +65,7 @@
       transition: border-color 0.2s;
     }
 
-    input:focus {
+    input:focus, select:focus {
       border-color: #38bdf8;
     }
 
@@ -146,6 +146,23 @@
     .copy-btn:hover {
       background: rgba(16, 185, 129, 0.32);
     }
+
+    .links {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    .links a {
+      color: #7dd3fc;
+      text-decoration: none;
+    }
+
+    .links a:hover {
+      text-decoration: underline;
+    }
   </style>
 </head>
 <body>
@@ -163,6 +180,13 @@
         required
       />
 
+      <label for="account_type">نوع الحساب</label>
+      <select id="account_type" name="account_type">
+        <option value="savings" selected>توفير (Savings)</option>
+        <option value="current">جاري (Current)</option>
+        <option value="premium">مميز (Premium)</option>
+      </select>
+
       <label for="password">كلمة المرور</label>
       <input
         type="password"
@@ -177,6 +201,11 @@
     </form>
 
     <div id="resultBox" class="alert" role="alert"></div>
+
+    <div class="links">
+      <a href="/login.php">تسجيل الدخول</a>
+      <a href="/meka_api.php">لوحة Meka Pro</a>
+    </div>
   </div>
 
   <script>
@@ -220,6 +249,7 @@
       e.preventDefault();
 
       const username = document.getElementById('username').value.trim();
+      const account_type = document.getElementById('account_type').value;
       const password = document.getElementById('password').value;
 
       if (!username || !password) {
@@ -241,7 +271,7 @@
         const response = await fetch('/register.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
+          body: JSON.stringify({ username, password, account_type })
         });
 
         const rawText = await response.text();
@@ -249,7 +279,7 @@
         try {
           data = JSON.parse(rawText);
         } catch (_) {
-          data = { status: 'error', message: rawText || 'استجابة غير متوقعة من السيرفر.' };
+          data = { status: 'error', message: 'استجابة غير متوقعة من السيرفر (ليست JSON).' };
         }
 
         const isSuccess =
