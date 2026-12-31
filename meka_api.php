@@ -1,13 +1,27 @@
 <?php
 // ================================================================
 // 𝐌𝐞𝐤𝐚 𝐏𝐫𝐨 - API Backend (PostgreSQL / PDO + إنشاء جداول تلقائي)
-// قاعدة البيانات: maxpro_g8b4
 // ================================================================
 
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
-error_reporting(0);
+error_reporting(E_ALL);
 ini_set('display_errors', 0);
+
+// ✅ التقاط أي خطأ قاتل وإرجاع JSON بدلاً من HTTP 500 فارغ
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err !== null && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR])) {
+        if (!headers_sent()) header("Content-Type: application/json; charset=utf-8");
+        echo json_encode([
+            "status" => "error",
+            "success" => false,
+            "message" => "PHP Fatal: " . $err['message'],
+            "file" => basename($err['file'] ?? ''),
+            "line" => $err['line'] ?? 0
+        ], JSON_UNESCAPED_UNICODE);
+    }
+});
 
 function respond($payload) {
     echo json_encode($payload, JSON_UNESCAPED_UNICODE);
@@ -38,7 +52,7 @@ if (!($pdo instanceof PDO)) {
     }
 
     if ($host === '' || $dbuser === '') {
-        respond(["status" => "error", "success" => false, "message" => "فشل الاتصال بقاعدة البيانات"]);
+        respond(["status" => "error", "success" => false, "message" => "فشل الاتصال بقاعدة البيانات (بيانات الاتصال غير مضبوطة)"]);
     }
 
     try {
@@ -48,7 +62,7 @@ if (!($pdo instanceof PDO)) {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
     } catch (Throwable $e) {
-        respond(["status" => "error", "success" => false, "message" => "فشل الاتصال بقاعدة البيانات"]);
+        respond(["status" => "error", "success" => false, "message" => "فشل الاتصال بقاعدة البيانات: " . $e->getMessage()]);
     }
 }
 
@@ -118,7 +132,7 @@ function ensureTablesExist(PDO $pdo): void {
 try {
     ensureTablesExist($pdo);
 } catch (Throwable $e) {
-    // تجاهل إذا كانت الصلاحيات محدودة
+    respond(["status" => "error", "success" => false, "message" => "فشل إنشاء الجداول: " . $e->getMessage()]);
 }
 
 function generateReferenceNumber($account_number) {
@@ -460,14 +474,24 @@ switch ($action) {
         }
         respond(["status" => "success", "success" => true, "total" => count($list), "agents" => $list]);
 
+    // --- ✅ تم تحسينها لإرجاع account_number و iban ---
     case 'get_account_details':
         $acc = trim($_REQUEST['account_number'] ?? '');
         if ($acc === '') respond(["status" => "error", "success" => false, "message" => "رقم الحساب مفقود"]);
-        $stmt = $pdo->prepare("SELECT username, full_name, account_type, balance, role FROM users WHERE account_number = ? OR full_account_number = ? LIMIT 1");
+        $stmt = $pdo->prepare("SELECT account_number, username, full_name, account_type, balance, role, reference_number FROM users WHERE account_number = ? OR full_account_number = ? LIMIT 1");
         $stmt->execute([$acc, $acc]);
         $u = $stmt->fetch();
         if (!$u) respond(["status" => "error", "success" => false, "message" => "الحساب غير موجود"]);
-        respond(["status" => "success", "success" => true, "full_name" => $u['full_name'], "account_type" => $u['account_type'], "balance" => $u['balance'], "role" => $u['role']]);
+        respond([
+            "status" => "success",
+            "success" => true,
+            "account_number" => $u['account_number'],
+            "full_name" => $u['full_name'],
+            "account_type" => $u['account_type'],
+            "balance" => $u['balance'],
+            "iban" => $u['reference_number'] ?? '',
+            "role" => $u['role']
+        ]);
 
     case 'search_account':
         $acc = trim($_REQUEST['account_number'] ?? '');
