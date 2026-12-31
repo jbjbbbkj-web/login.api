@@ -124,11 +124,100 @@ function generateOtpCode(): string
     return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 }
 
+function sendViaResend(string $toEmail, string $username, string $otp, string $apiKey, string $fromEmail): bool
+{
+    $payload = json_encode([
+        'from'    => "دولة ماكس <{$fromEmail}>",
+        'to'      => [$toEmail],
+        'subject' => 'دولة ماكس انشاء حساب جديد',
+        'text'    => "مرحباً {$username}\n\nرمز التحقق لتأكيد إنشاء الحساب هو: {$otp}\nصالح لمدة 10 دقائق.",
+    ], JSON_UNESCAPED_UNICODE);
+
+    $ch = curl_init('https://api.resend.com/emails');
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => [
+            'Authorization: Bearer ' . $apiKey,
+            'Content-Type: application/json',
+        ],
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_TIMEOUT        => 15,
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr  = curl_error($ch);
+    curl_close($ch);
+
+    if ($curlErr !== '' || $response === false) {
+        error_log("Resend cURL error: " . $curlErr);
+        return false;
+    }
+    if ($httpCode < 200 || $httpCode >= 300) {
+        error_log("Resend HTTP {$httpCode}: " . $response);
+        return false;
+    }
+    return true;
+}
+
+function sendViaBrevo(string $toEmail, string $username, string $otp, string $apiKey, string $fromEmail): bool
+{
+    $payload = json_encode([
+        'sender'      => ['name' => 'دولة ماكس', 'email' => $fromEmail],
+        'to'          => [['email' => $toEmail, 'name' => $username]],
+        'subject'     => 'دولة ماكس انشاء حساب جديد',
+        'textContent' => "مرحباً {$username}\n\nرمز التحقق لتأكيد إنشاء الحساب هو: {$otp}\nصالح لمدة 10 دقائق.",
+    ], JSON_UNESCAPED_UNICODE);
+
+    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => [
+            'api-key: ' . $apiKey,
+            'Content-Type: application/json',
+        ],
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_TIMEOUT        => 15,
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr  = curl_error($ch);
+    curl_close($ch);
+
+    if ($curlErr !== '' || $response === false) {
+        error_log("Brevo cURL error: " . $curlErr);
+        return false;
+    }
+    if ($httpCode < 200 || $httpCode >= 300) {
+        error_log("Brevo HTTP {$httpCode}: " . $response);
+        return false;
+    }
+    return true;
+}
+
 function sendOtpEmail(string $toEmail, string $username, string $otp): bool
 {
+    $resendKey = trim((string)(getenv('RESEND_API_KEY') ?: ''));
+    $brevoKey  = trim((string)(getenv('BREVO_API_KEY') ?: ''));
+    $fromEmail = trim((string)(getenv('MAIL_FROM') ?: ''));
+
+    if ($resendKey !== '') {
+        $sender = $fromEmail !== '' ? $fromEmail : 'onboarding@resend.dev';
+        return sendViaResend($toEmail, $username, $otp, $resendKey, $sender);
+    }
+
+    if ($brevoKey !== '') {
+        $sender = $fromEmail !== '' ? $fromEmail : 'no-reply@mekapro.local';
+        return sendViaBrevo($toEmail, $username, $otp, $brevoKey, $sender);
+    }
+
+    $sender = $fromEmail !== '' ? $fromEmail : 'no-reply@mekapro.local';
     $subject = 'دولة ماكس انشاء حساب جديد';
     $body = "مرحباً {$username}\n\nرمز التحقق لتأكيد إنشاء الحساب هو: {$otp}\nصالح لمدة 10 دقائق.";
-    $headers = "From: no-reply@mekapro.local\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+    $headers = "From: {$sender}\r\nContent-Type: text/plain; charset=UTF-8\r\n";
     return @mail($toEmail, $subject, $body, $headers);
 }
 
@@ -671,7 +760,6 @@ try {
         exit;
     }
 
-    // --- إنشاء حساب مباشر من لوحة التحكم (اسم المستخدم وكلمة المرور فقط) ---
     if ($action === 'admin_create_user') {
         requireAdminAuth($data);
         $username = trim((string)($data['username'] ?? ''));
@@ -777,7 +865,6 @@ try {
         exit;
     }
 
-    // --- الخطوة 1: إرسال أو إعادة إرسال رمز التحقق (6 أرقام) ---
     if ($action === 'send_otp' || $action === 'resend_otp') {
         $username = trim((string)($data['username'] ?? ''));
         $password = (string)($data['password'] ?? '');
@@ -863,7 +950,6 @@ try {
         exit;
     }
 
-    // --- الخطوة 2: التحقق من الرمز وإنشاء الحساب النهائي ---
     if ($action === 'verify_otp') {
         $email = trim((string)($data['email'] ?? ''));
         $otp = trim((string)($data['otp'] ?? ''));
