@@ -1,4 +1,7 @@
 <?php
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -15,6 +18,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (!file_exists(__DIR__ . '/db.php')) {
+    http_response_code(500);
+    echo json_encode(['status' => 'error', 'message' => 'db.php غير موجود'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 require_once __DIR__ . '/db.php';
 
 $rawInput = file_get_contents('php://input');
@@ -28,19 +37,13 @@ $password = $data['password'] ?? $data['pass'] ?? '';
 
 if ($username === '' || $password === '') {
     http_response_code(400);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
-    ], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['status' => 'error', 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 if (strlen($password) < 4) {
     http_response_code(400);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
-    ], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['status' => 'error', 'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -51,7 +54,6 @@ if ($safeSlug === '') {
 $email = $safeSlug . '@app.local';
 
 try {
-    // التأكد من وجود الأعمدة المطلوبة أو إنشاء الجدول إذا كان ناقصاً
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS users (
             id SERIAL PRIMARY KEY,
@@ -68,10 +70,7 @@ try {
 
     if ($check->fetch()) {
         http_response_code(409);
-        echo json_encode([
-            'status' => 'error',
-            'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'
-        ], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['status' => 'error', 'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
