@@ -1,4 +1,4 @@
-<?php
+here<?php
 declare(strict_types=1);
 
 ini_set('display_errors', '0');
@@ -743,14 +743,22 @@ try {
         exit;
     }
 
-    // ===== إنشاء حساب مباشر بدون بريد إلكتروني ولا OTP =====
+    // ===== إنشاء حساب مباشر + التحقق من السؤال الحسابي =====
     if ($action === 'register' || $action === 'send_otp') {
         $username = trim((string)($data['username'] ?? ''));
         $password = (string)($data['password'] ?? '');
+        $captchaAnswer = (int)($data['captcha_answer'] ?? -1);
+        $captchaExpected = (int)($data['captcha_expected'] ?? -999);
 
         if ($username === '' || $password === '') {
             http_response_code(400);
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($captchaAnswer !== $captchaExpected || $captchaExpected <= 0) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'إجابة السؤال الحسابي غير صحيحة، حاول مرة أخرى.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
