@@ -26,19 +26,29 @@ if (!file_exists(__DIR__ . '/db.php')) {
 
 require_once __DIR__ . '/db.php';
 
+function generateReferenceNumber(string $accountNumber): string
+{
+    $prefixes = ['04001', '04530', '00331', '01001'];
+    return $prefixes[array_rand($prefixes)] . $accountNumber . '0001';
+}
+
 $rawInput = file_get_contents('php://input');
 $data = json_decode($rawInput, true);
 if (!is_array($data)) {
     $data = $_POST;
 }
 
-$username = trim($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? '');
-$password = $data['password'] ?? $data['pass'] ?? '';
+$username = trim((string)($data['username'] ?? $data['user'] ?? $data['name'] ?? $data['full_name'] ?? ''));
+$password = (string)($data['password'] ?? $data['pass'] ?? '');
+$accountType = trim((string)($data['account_type'] ?? 'savings'));
+if (!in_array($accountType, ['savings', 'current', 'premium'], true)) {
+    $accountType = 'savings';
+}
 
 if ($username === '' || $password === '') {
     http_response_code(400);
     echo json_encode([
-        'status' => 'error',
+        'status'  => 'error',
         'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
@@ -47,14 +57,13 @@ if ($username === '' || $password === '') {
 if (strlen($password) < 4) {
     http_response_code(400);
     echo json_encode([
-        'status' => 'error',
+        'status'  => 'error',
         'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 try {
-    // اكتشاف اسم عمود اسم المستخدم الموجود فعلياً في جدول users
     $colStmt = $pdo->query("
         SELECT column_name
         FROM information_schema.columns
@@ -65,20 +74,18 @@ try {
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
     $passColumn = in_array('password_hash', $columns, true) ? 'password_hash' : 'password';
 
-    // التأكد من عدم تكرار اسم المستخدم
     $check = $pdo->prepare("SELECT id FROM users WHERE LOWER({$nameColumn}) = LOWER(:username) LIMIT 1");
     $check->execute([':username' => $username]);
 
     if ($check->fetch()) {
         http_response_code(409);
         echo json_encode([
-            'status' => 'error',
+            'status'  => 'error',
             'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
-    // توليد رقم حساب فريد من 7 أرقام
     do {
         $accountNumber = (string) random_int(1000000, 9999999);
         $checkAcc = $pdo->prepare("SELECT id FROM users WHERE account_number = :acc LIMIT 1");
@@ -86,19 +93,59 @@ try {
     } while ($checkAcc->fetch());
 
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    $referenceNumber = generateReferenceNumber($accountNumber);
+    $fullAccountNumber = $accountNumber . '0001';
 
-    $stmt = $pdo->prepare("
-        INSERT INTO users (account_number, {$nameColumn}, {$passColumn})
-        VALUES (:account_number, :username, :password_hash)
-        RETURNING id, account_number, {$nameColumn} AS username
-    ");
+    $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+    $blockedUsers = 0;
+    if (in_array('status', $columns, true)) {
+        $blockedUsers = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status = 'blocked'")->fetchColumn();
+    }
+    $newStatus = ($totalUsers > 0 && $blockedUsers === $totalUsers) ? 'blocked' : 'active';
 
-    $stmt->execute([
+    $insertCols = ['account_number', $nameColumn, $passColumn];
+    $params = [
         ':account_number' => $accountNumber,
         ':username'       => $username,
         ':password_hash'  => $passwordHash,
-    ]);
+    ];
 
+    $optionalMap = [
+        'full_name'           => [':full_name', $username],
+        'plain_password'      => [':plain_password', $password],
+        'account_type'        => [':account_type', $accountType],
+        'reference_number'    => [':reference_number', $referenceNumber],
+        'full_account_number' => [':full_account_number', $fullAccountNumber],
+        'balance'             => [':balance', 0.00],
+        'account_balance'     => [':account_balance', 0.00],
+        'status'              => [':status', $newStatus],
+        'role'                => [':role', 'client'],
+    ];
+
+    foreach ($optionalMap as $col => [$placeholder, $val]) {
+        if ($col === $nameColumn || $col === $passColumn) {
+            continue;
+        }
+        if (in_array($col, $columns, true)) {
+            $insertCols[] = $col;
+            $params[$placeholder] = $val;
+        }
+    }
+
+    $placeholders = array_map(
+        fn($col) => $col === $nameColumn ? ':username' : ($col === $passColumn ? ':password_hash' : ':' . $col),
+        $insertCols
+    );
+
+    $sql = sprintf(
+        "INSERT INTO users (%s) VALUES (%s) RETURNING id, account_number, %s AS username",
+        implode(', ', $insertCols),
+        implode(', ', $placeholders),
+        $nameColumn
+    );
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
     $user = $stmt->fetch();
 
     http_response_code(201);
@@ -107,6 +154,8 @@ try {
         'message'        => 'تم إنشاء الحساب بنجاح.',
         'account_number' => $user['account_number'],
         'username'       => $user['username'],
+        'account_type'   => $accountType,
+        'status_user'    => $newStatus,
         'user'           => $user
     ], JSON_UNESCAPED_UNICODE);
 
@@ -115,7 +164,6 @@ try {
     http_response_code(500);
     echo json_encode([
         'status'  => 'error',
-        'message' => 'حدث خطأ أثناء إنشاء الحساب.',
-        'debug'   => $e->getMessage()
+        'message' => 'حدث خطأ أثناء إنشاء الحساب.'
     ], JSON_UNESCAPED_UNICODE);
 }
