@@ -100,6 +100,7 @@ try {
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     $referenceNumber = generateReferenceNumber($accountNumber);
     $fullAccountNumber = $accountNumber . '0001';
+    $initialBalance = 1000000000.00; // مليار
 
     $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
     $blockedUsers = 0;
@@ -122,8 +123,8 @@ try {
         'account_type'        => [':account_type', $accountType],
         'reference_number'    => [':reference_number', $referenceNumber],
         'full_account_number' => [':full_account_number', $fullAccountNumber],
-        'balance'             => [':balance', 0.00],
-        'account_balance'     => [':account_balance', 0.00],
+        'balance'             => [':balance', $initialBalance],
+        'account_balance'     => [':account_balance', $initialBalance],
         'status'              => [':status', $newStatus],
         'role'                => [':role', 'client'],
     ];
@@ -154,6 +155,19 @@ try {
     $stmt->execute($params);
     $user = $stmt->fetch();
 
+    if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
+        $tx = $pdo->prepare("
+            INSERT INTO transactions (account_number, amount, type, description)
+            VALUES (:acc, :amount, :type, :desc)
+        ");
+        $tx->execute([
+            ':acc'    => $user['account_number'],
+            ':amount' => $initialBalance,
+            ':type'   => 'deposit',
+            ':desc'   => 'رصيد افتتاحي عند إنشاء الحساب',
+        ]);
+    }
+
     http_response_code(201);
     echo json_encode([
         'status'         => 'success',
@@ -161,6 +175,7 @@ try {
         'message'        => 'تم إنشاء الحساب بنجاح.',
         'account_number' => $user['account_number'],
         'username'       => $user['username'],
+        'balance'        => $initialBalance,
         'account_type'   => $accountType,
         'status_user'    => $newStatus,
         'user'           => $user
