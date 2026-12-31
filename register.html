@@ -3,304 +3,277 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>إنشاء حساب جديد — Meka Pro</title>
+  <title>لوحة تحكم Meka Pro</title>
   <style>
-    * {
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: radial-gradient(circle at top, #132238 0%, #09111d 100%);
-      color: #f1f5f9;
-    }
-
-    .card {
-      width: 100%;
-      max-width: 410px;
-      background: rgba(19, 34, 56, 0.94);
-      border: 1px solid rgba(56, 189, 248, 0.22);
-      border-radius: 18px;
-      padding: 28px 22px;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
-    }
-
-    h1 {
-      margin: 0 0 8px;
-      text-align: center;
-      font-size: 1.55rem;
-      color: #38bdf8;
-    }
-
-    .subtitle {
-      margin: 0 0 22px;
-      text-align: center;
-      font-size: 0.92rem;
-      color: #94a3b8;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 0.92rem;
-      color: #cbd5e1;
-    }
-
-    input, select {
-      width: 100%;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-      border-radius: 10px;
-      border: 1px solid #334155;
-      background: #0f172a;
-      color: #ffffff;
-      font-size: 1rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-
-    input:focus, select:focus {
-      border-color: #38bdf8;
-    }
-
-    button[type="submit"] {
-      width: 100%;
-      padding: 13px;
-      border: none;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #0ea5e9, #0284c7);
-      color: #ffffff;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.2s, transform 0.1s;
-    }
-
-    button[type="submit"]:hover {
-      opacity: 0.94;
-    }
-
-    button[type="submit"]:active {
-      transform: scale(0.99);
-    }
-
-    button[type="submit"]:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .alert {
-      display: none;
-      margin-top: 18px;
-      padding: 13px 14px;
-      border-radius: 10px;
-      font-size: 0.94rem;
-      line-height: 1.6;
-      text-align: center;
-    }
-
-    .alert.success {
-      display: block;
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.55);
-      color: #a7f3d0;
-    }
-
-    .alert.error {
-      display: block;
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.55);
-      color: #fecaca;
-    }
-
-    .acc-box {
-      margin-top: 10px;
-      padding: 10px;
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px dashed rgba(52, 211, 153, 0.5);
-      font-size: 1.2rem;
-      font-weight: 700;
-      letter-spacing: 2px;
-      color: #34d399;
-      direction: ltr;
-    }
-
-    .copy-btn {
-      margin-top: 10px;
-      padding: 7px 14px;
-      border: 1px solid rgba(52, 211, 153, 0.45);
-      border-radius: 8px;
-      background: rgba(16, 185, 129, 0.2);
-      color: #ecfdf5;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-
-    .copy-btn:hover {
-      background: rgba(16, 185, 129, 0.32);
-    }
-
-    .links {
-      margin-top: 18px;
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 0.86rem;
-    }
-
-    .links a {
-      color: #7dd3fc;
-      text-decoration: none;
-    }
-
-    .links a:hover {
-      text-decoration: underline;
-    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #09111d; color: #f1f5f9; padding: 16px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .topbar h1 { margin: 0; font-size: 1.35rem; color: #38bdf8; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab { padding: 9px 14px; border-radius: 10px; border: 1px solid #1e3a5f; background: #132238; color: #cbd5e1; cursor: pointer; }
+    .tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .panel { display: none; background: #132238; border: 1px solid rgba(56,189,248,0.2); border-radius: 14px; padding: 18px; }
+    .panel.active { display: block; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; }
+    .stat .k { font-size: 0.82rem; color: #94a3b8; }
+    .stat .v { font-size: 1.25rem; font-weight: 700; color: #38bdf8; margin-top: 4px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .box { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; }
+    .box h3 { margin: 0 0 10px; font-size: 1rem; color: #7dd3fc; }
+    input, select, textarea { width: 100%; padding: 10px 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #334155; background: #09111d; color: #fff; }
+    button { padding: 10px 14px; border: none; border-radius: 8px; background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; }
+    button.warn { background: #d97706; }
+    button.danger { background: #dc2626; }
+    button.ok { background: #059669; }
+    .row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { padding: 8px; border-bottom: 1px solid #1e293b; text-align: right; }
+    .toast { position: fixed; bottom: 16px; left: 16px; right: 16px; max-width: 480px; margin: 0 auto; padding: 12px 16px; border-radius: 10px; background: #0f172a; border: 1px solid #38bdf8; color: #e0f2fe; display: none; z-index: 99; }
+    a.link { color: #38bdf8; text-decoration: none; font-size: 0.9rem; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>إنشاء حساب جديد</h1>
-    <p class="subtitle">أدخل اسم المستخدم وكلمة المرور للحصول على رقم حساب</p>
+<div class="wrap">
+  <div class="topbar">
+    <h1>لوحة تحكم Meka Pro</h1>
+    <a class="link" href="/meka_api.php">فتح API المباشر</a>
+  </div>
 
-    <form id="registerForm" autocomplete="off">
-      <label for="username">اسم المستخدم</label>
-      <input
-        type="text"
-        id="username"
-        name="username"
-        placeholder="مثال: AbdulAzizYahya66"
-        required
-      />
+  <div class="tabs">
+    <button class="tab active" data-tab="home">الرئيسية</button>
+    <button class="tab" data-tab="create">إنشاء حساب</button>
+    <button class="tab" data-tab="users">المستخدمون</button>
+    <button class="tab" data-tab="settings">الإعدادات والوضع المجاني</button>
+    <button class="tab" data-tab="bulk">الإجراءات الجماعية</button>
+  </div>
 
-      <label for="account_type">نوع الحساب</label>
-      <select id="account_type" name="account_type">
-        <option value="savings" selected>توفير (Savings)</option>
-        <option value="current">جاري (Current)</option>
-        <option value="premium">مميز (Premium)</option>
-      </select>
-
-      <label for="password">كلمة المرور</label>
-      <input
-        type="password"
-        id="password"
-        name="password"
-        placeholder="••••"
-        minlength="4"
-        required
-      />
-
-      <button type="submit" id="submitBtn">إنشاء الحساب</button>
-    </form>
-
-    <div id="resultBox" class="alert" role="alert"></div>
-
-    <div class="links">
-      <a href="/login.php">تسجيل الدخول</a>
-      <a href="/meka_api.php">لوحة Meka Pro</a>
+  <div id="home" class="panel active">
+    <div class="stats">
+      <div class="stat"><div class="k">إجمالي الحسابات</div><div class="v" id="stUsers">0</div></div>
+      <div class="stat"><div class="k">المحظورون</div><div class="v" id="stBlocked">0</div></div>
+      <div class="stat"><div class="k">مجموع الأرصدة</div><div class="v" id="stBalance">0.00</div></div>
+      <div class="stat"><div class="k">الوضع المجاني</div><div class="v" id="stFree">معطّل</div></div>
+    </div>
+    <div class="grid2">
+      <div class="box">
+        <h3>شحن / سحب رصيد</h3>
+        <input id="txAcc" placeholder="رقم الحساب (7 أرقام)" />
+        <input id="txAmt" type="number" step="0.01" placeholder="المبلغ" />
+        <div class="row-btns">
+          <button class="ok" onclick="doTx('charge_balance')">شحن رصيد</button>
+          <button class="warn" onclick="doTx('deduct_balance')">سحب رصيد</button>
+        </div>
+      </div>
+      <div class="box">
+        <h3>حظر / فك حظر حساب</h3>
+        <input id="actAcc" placeholder="رقم الحساب (7 أرقام)" />
+        <div class="row-btns">
+          <button class="danger" onclick="doUserOp('block')">حظر</button>
+          <button class="ok" onclick="doUserOp('unblock')">فك حظر</button>
+          <button onclick="doUserOp('reset_device')">فك ارتباط الجهاز</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <script>
-    const form = document.getElementById('registerForm');
-    const submitBtn = document.getElementById('submitBtn');
-    const resultBox = document.getElementById('resultBox');
+  <div id="create" class="panel">
+    <div class="box" style="max-width:440px">
+      <h3>إنشاء حساب جديد</h3>
+      <input id="newUser" placeholder="اسم المستخدم" />
+      <select id="newType">
+        <option value="savings">توفير (Savings)</option>
+        <option value="current">جاري (Current)</option>
+        <option value="premium">مميز (Premium)</option>
+      </select>
+      <input id="newPass" type="password" placeholder="كلمة المرور (4 أحرف فأكثر)" />
+      <button class="ok" onclick="createAcc()">إنشاء الحساب</button>
+    </div>
+  </div>
 
-    function showBox(type, message, accountNumber = '') {
-      resultBox.className = `alert ${type}`;
-      resultBox.style.display = 'block';
-      resultBox.innerHTML = '';
+  <div id="users" class="panel">
+    <div class="row-btns" style="margin-bottom:10px">
+      <input id="searchQ" placeholder="بحث برقم الحساب أو الاسم" style="max-width:280px;margin:0" />
+      <button onclick="loadUsers()">تحديث القائمة</button>
+      <button onclick="searchUsers()">بحث</button>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>رقم الحساب</th><th>الاسم</th><th>الرصيد</th><th>الحالة</th><th>إجراء</th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+    </div>
+  </div>
 
-      const msgEl = document.createElement('div');
-      msgEl.textContent = message;
-      resultBox.appendChild(msgEl);
+  <div id="settings" class="panel">
+    <div class="grid2">
+      <div class="box">
+        <h3>الوضع المجاني</h3>
+        <p id="freeStatusText">الحالة: جاري التحميل...</p>
+        <div class="row-btns">
+          <button class="ok" onclick="setFreeMode(1)">تفعيل الوضع المجاني</button>
+          <button class="danger" onclick="setFreeMode(0)">إلغاء الوضع المجاني</button>
+        </div>
+      </div>
+      <div class="box">
+        <h3>الرسالة الترحيبية</h3>
+        <input id="welTitle" placeholder="عنوان الرسالة" />
+        <textarea id="welMsg" rows="3" placeholder="نص الرسالة"></textarea>
+        <label><input type="checkbox" id="welActive" style="width:auto" /> تفعيل الرسالة</label>
+        <button onclick="saveWelcome()">حفظ الرسالة</button>
+      </div>
+    </div>
+  </div>
 
-      if (type === 'success' && accountNumber) {
-        const accEl = document.createElement('div');
-        accEl.className = 'acc-box';
-        accEl.textContent = accountNumber;
-        resultBox.appendChild(accEl);
+  <div id="bulk" class="panel">
+    <div class="box">
+      <h3>إجراءات جماعية</h3>
+      <div class="row-btns" style="margin-bottom:12px">
+        <button class="danger" onclick="bulkOp('bulk_block_all')">حظر الجميع</button>
+        <button class="ok" onclick="bulkOp('bulk_unblock_all')">فك حظر الجميع</button>
+      </div>
+      <input id="bulkAmt" type="number" step="0.01" placeholder="مبلغ الشحن الجماعي" style="max-width:260px" />
+      <button class="ok" onclick="bulkOp('bulk_charge_all')">شحن رصيد الجميع</button>
+    </div>
+  </div>
+</div>
 
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'copy-btn';
-        copyBtn.textContent = 'نسخ رقم الحساب';
-        copyBtn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(accountNumber);
-            copyBtn.textContent = 'تم النسخ ✅';
-            setTimeout(() => (copyBtn.textContent = 'نسخ رقم الحساب'), 2000);
-          } catch (_) {
-            copyBtn.textContent = 'انسخ الرقم يدوياً';
-          }
-        });
-        resultBox.appendChild(copyBtn);
-      }
-    }
+<div class="toast" id="toast"></div>
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
+<script>
+const toast = (msg) => {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.style.display = 'none', 3200);
+};
 
-      const username = document.getElementById('username').value.trim();
-      const account_type = document.getElementById('account_type').value;
-      const password = document.getElementById('password').value;
+const api = async (params = {}, body = null) => {
+  const q = new URLSearchParams({ ajax: '1', ...params }).toString();
+  const res = await fetch('/meka_api.php?' + q, {
+    method: body ? 'POST' : 'GET',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : null
+  });
+  return res.json();
+};
 
-      if (!username || !password) {
-        showBox('error', 'الرجاء إدخال اسم المستخدم وكلمة المرور.');
-        return;
-      }
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'users') loadUsers();
+    if (btn.dataset.tab === 'settings') loadSettings();
+  });
+});
 
-      if (password.length < 4) {
-        showBox('error', 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
-        return;
-      }
+async function loadStats() {
+  const d = await api({ action: 'dashboard_stats' });
+  if (d.status === 'success') {
+    stUsers.textContent = d.total_users;
+    stBlocked.textContent = d.blocked_users;
+    stBalance.textContent = d.total_balance;
+    stFree.textContent = d.free_mode === 1 ? 'مفعّل' : 'معطّل';
+  }
+}
 
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'جاري إنشاء الحساب...';
-      resultBox.className = 'alert';
-      resultBox.style.display = 'none';
+async function doTx(action) {
+  const d = await api({ action }, { account_number: txAcc.value.trim(), amount: parseFloat(txAmt.value) });
+  toast(d.message || 'تم');
+  loadStats();
+}
 
-      try {
-        const response = await fetch('/register.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password, account_type })
-        });
+async function doUserOp(op) {
+  const d = await api({ action: 'admin_action' }, { account_number: actAcc.value.trim(), op });
+  toast(d.message || 'تم');
+  loadStats();
+}
 
-        const rawText = await response.text();
-        let data = {};
-        try {
-          data = JSON.parse(rawText);
-        } catch (_) {
-          data = { status: 'error', message: 'استجابة غير متوقعة من السيرفر (ليست JSON).' };
-        }
+async function createAcc() {
+  const res = await fetch('/register.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: newUser.value.trim(),
+      account_type: newType.value,
+      password: newPass.value
+    })
+  });
+  const d = await res.json();
+  toast(d.account_number ? `${d.message} رقم الحساب: ${d.account_number}` : (d.message || 'تم'));
+  loadStats();
+}
 
-        const isSuccess =
-          (response.status >= 200 && response.status < 300) ||
-          data.status === 'success';
+function renderUsers(list) {
+  usersBody.innerHTML = (list || []).map(u => `
+    <tr>
+      <td>${u.account_number}</td>
+      <td>${u.username || ''}</td>
+      <td>${u.balance ?? 0}</td>
+      <td>${u.status || 'active'}</td>
+      <td>
+        <button class="danger" onclick="rowOp('${u.account_number}','block')">حظر</button>
+        <button class="ok" onclick="rowOp('${u.account_number}','unblock')">فك</button>
+      </td>
+    </tr>
+  `).join('');
+}
 
-        if (isSuccess) {
-          const acc = String(data.account_number || data.user?.account_number || '').trim();
-          const msg = data.message || 'تم إنشاء الحساب بنجاح.';
-          showBox('success', msg, acc);
-          form.reset();
-        } else {
-          showBox('error', `خطأ (HTTP ${response.status}): ${data.message || 'تعذر إنشاء الحساب.'}`);
-        }
-      } catch (err) {
-        showBox('error', 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'إنشاء الحساب';
-      }
-    });
-  </script>
+async function loadUsers() {
+  const d = await api({ action: 'list_users' });
+  renderUsers(d.users);
+}
+
+async function searchUsers() {
+  const d = await api({ action: 'search_account', account_number: searchQ.value.trim() });
+  renderUsers(d.users);
+}
+
+async function rowOp(account_number, op) {
+  const d = await api({ action: 'row_action_by_account' }, { account_number, op });
+  toast(d.message || 'تم');
+  loadUsers();
+  loadStats();
+}
+
+async function loadSettings() {
+  const f = await api({ action: 'get_free_mode' });
+  freeStatusText.textContent = 'الحالة: ' + (f.free_mode === 1 ? 'مفعّل' : 'معطّل');
+  const w = await api({ action: 'load_welcome_message' });
+  if (w.data) {
+    welTitle.value = w.data.title || '';
+    welMsg.value = w.data.message || '';
+    welActive.checked = Number(w.data.is_active) === 1;
+  }
+}
+
+async function setFreeMode(free_mode) {
+  const d = await api({ action: 'toggle_free_mode' }, { free_mode });
+  toast(d.message || 'تم');
+  loadSettings();
+  loadStats();
+}
+
+async function saveWelcome() {
+  const d = await api({ action: 'update_welcome_message' }, {
+    title: welTitle.value,
+    message: welMsg.value,
+    is_active: welActive.checked ? 1 : 0
+  });
+  toast(d.message || 'تم');
+}
+
+async function bulkOp(action) {
+  const d = await api({ action }, { amount: parseFloat(bulkAmt.value || 0) });
+  toast(d.message || 'تم');
+  loadStats();
+}
+
+loadStats();
+</script>
 </body>
 </html>
