@@ -1,1362 +1,276 @@
-<?php
-// ================================================================
-// 𝐌𝐞𝐤𝐚 𝐏𝐫𝐨 - لوحة الإدارة (PostgreSQL / PDO - maxpro_g8b4)
-// ================================================================
-
-header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
-error_reporting(0);
-ini_set('display_errors', 0);
-
-// ==================== الاتصال بقاعدة بيانات PostgreSQL ====================
-$pdo = null;
-if (file_exists(__DIR__ . '/db.php')) {
-    require_once __DIR__ . '/db.php';
-}
-
-if (!($pdo instanceof PDO)) {
-    $databaseUrl = getenv('DATABASE_URL') ?: '';
-    if ($databaseUrl !== '') {
-        $parts  = parse_url($databaseUrl);
-        $host   = $parts['host'] ?? '';
-        $port   = $parts['port'] ?? 5432;
-        $dbname = ltrim($parts['path'] ?? 'maxpro_g8b4', '/');
-        $dbuser = $parts['user'] ?? '';
-        $dbpass = $parts['pass'] ?? '';
-    } else {
-        $host   = getenv('DB_HOST') ?: '';
-        $port   = getenv('DB_PORT') ?: '5432';
-        $dbname = getenv('DB_NAME') ?: 'maxpro_g8b4';
-        $dbuser = getenv('DB_USER') ?: '';
-        $dbpass = getenv('DB_PASS') ?: '';
-    }
-
-    if ($host === '' || $dbuser === '') {
-        if (isset($_REQUEST['ajax'])) {
-            header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(["status"=>"error","success"=>false,"message"=>"إعدادات الاتصال بقاعدة البيانات غير مكتملة"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-        die("إعدادات الاتصال بقاعدة البيانات غير مكتملة");
-    }
-
-    try {
-        $dsn = "pgsql:host={$host};port={$port};dbname={$dbname};sslmode=require";
-        $pdo = new PDO($dsn, $dbuser, $dbpass, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]);
-    } catch (Throwable $e) {
-        if (isset($_REQUEST['ajax'])) {
-            header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(["status"=>"error","success"=>false,"message"=>"فشل الاتصال بقاعدة البيانات"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-        die("فشل الاتصال بقاعدة البيانات");
-    }
-}
-
-// ==================== إنشاء الجداول والأعمدة تلقائياً ====================
-function ensureTables(PDO $pdo): void {
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS users (
-            id SERIAL PRIMARY KEY,
-            account_number VARCHAR(20) UNIQUE NOT NULL,
-            username VARCHAR(100) NOT NULL,
-            full_name VARCHAR(255) NOT NULL,
-            password VARCHAR(255) NOT NULL,
-            plain_password VARCHAR(255) DEFAULT NULL,
-            account_type VARCHAR(20) DEFAULT 'savings',
-            reference_number VARCHAR(50) DEFAULT NULL,
-            full_account_number VARCHAR(100) DEFAULT NULL,
-            balance NUMERIC(15,2) DEFAULT 0.00,
-            account_balance NUMERIC(15,2) DEFAULT 0.00,
-            status VARCHAR(20) DEFAULT 'active',
-            device_id VARCHAR(255) DEFAULT NULL,
-            role VARCHAR(20) DEFAULT 'client',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-
-        CREATE TABLE IF NOT EXISTS transactions (
-            id SERIAL PRIMARY KEY,
-            account_number VARCHAR(50) NOT NULL,
-            amount NUMERIC(15,2) NOT NULL,
-            type VARCHAR(20) NOT NULL,
-            description VARCHAR(255) DEFAULT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-
-        CREATE TABLE IF NOT EXISTS welcome_message (
-            id SERIAL PRIMARY KEY,
-            title VARCHAR(255) NOT NULL DEFAULT 'أهلاً بك',
-            message TEXT NOT NULL,
-            is_active SMALLINT DEFAULT 0,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-
-        CREATE TABLE IF NOT EXISTS app_settings (
-            id SERIAL PRIMARY KEY,
-            free_mode SMALLINT NOT NULL DEFAULT 0
-        );
-    ");
-
-    $pdo->exec("ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS free_mode SMALLINT NOT NULL DEFAULT 0");
-    $pdo->exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS device_id VARCHAR(255) DEFAULT NULL");
-    $pdo->exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS plain_password VARCHAR(255) DEFAULT NULL");
-    $pdo->exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS full_account_number VARCHAR(100) DEFAULT NULL");
-
-    $chk = $pdo->query("SELECT id FROM app_settings LIMIT 1")->fetch();
-    if (!$chk) {
-        $pdo->exec("INSERT INTO app_settings (free_mode) VALUES (0)");
-    }
-}
-
-try {
-    ensureTables($pdo);
-} catch (Throwable $e) {
-    // تجاهل إذا كانت الصلاحيات محدودة
-}
-
-function generateReferenceNumber($account_number) {
-    $prefixes = ['04001','04530','00331','01001'];
-    return $prefixes[array_rand($prefixes)] . $account_number . '0001';
-}
-
-function isFreeModeActive(PDO $pdo): bool {
-    try {
-        $row = $pdo->query("SELECT free_mode FROM app_settings LIMIT 1")->fetch();
-        return $row ? ((int)($row['free_mode'] ?? 0) === 1) : false;
-    } catch (Throwable $e) {
-        return false;
-    }
-}
-
-if (isset($_REQUEST['ajax']) && $_REQUEST['ajax'] == '1') {
-    header('Content-Type: application/json; charset=utf-8');
-    $action = $_REQUEST['action'] ?? '';
-
-    try {
-        // ====== الوضع المجاني ======
-        if ($action === 'get_free_mode') {
-            $free = isFreeModeActive($pdo) ? 1 : 0;
-            echo json_encode([
-                "status"    => "success",
-                "free_mode" => $free,
-                "enabled"   => ($free === 1),
-                "label"     => ($free === 1) ? "الوضع المجاني مفعل" : "الوضع المجاني غير مفعل"
-            ], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        if ($action === 'toggle_free_mode') {
-            $enable = ((int)($_REQUEST['enable'] ?? 0) === 1) ? 1 : 0;
-            $chk = $pdo->query("SELECT id FROM app_settings LIMIT 1")->fetch();
-            if ($chk) {
-                $s = $pdo->prepare("UPDATE app_settings SET free_mode=? WHERE id=?");
-                $ok = $s->execute([$enable, (int)$chk['id']]);
-            } else {
-                $s = $pdo->prepare("INSERT INTO app_settings (free_mode) VALUES (?)");
-                $ok = $s->execute([$enable]);
-            }
-            if ($ok) {
-                echo json_encode([
-                    "status"    => "success",
-                    "free_mode" => $enable,
-                    "enabled"   => ($enable === 1),
-                    "message"   => ($enable === 1)
-                        ? "✅ تم تفعيل الوضع المجاني بنجاح"
-                        : "✅ تم إلغاء الوضع المجاني بنجاح"
-                ], JSON_UNESCAPED_UNICODE);
-            } else {
-                echo json_encode(["status" => "error", "message" => "حدث خطأ أثناء الحفظ"], JSON_UNESCAPED_UNICODE);
-            }
-            exit;
-        }
-
-        // ====== إحصائيات الرئيسية ======
-        if ($action === 'dashboard_stats') {
-            $total         = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
-            $active        = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='active'")->fetchColumn();
-            $blocked       = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='blocked'")->fetchColumn();
-            $total_balance = (float)$pdo->query("SELECT COALESCE(SUM(balance),0) FROM users")->fetchColumn();
-            echo json_encode(["status"=>"success","total"=>$total,"active"=>$active,"blocked"=>$blocked,"total_balance"=>$total_balance], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== سحب الرصيد (يدعم الوضع المجاني) ======
-        if ($action === 'deduct_balance') {
-            $acc = trim($_REQUEST['account_number'] ?? '');
-            $amount = floatval($_REQUEST['amount'] ?? 0);
-
-            if ($acc === '' || $amount <= 0) {
-                echo json_encode(["success"=>false,"message"=>"بيانات غير صحيحة"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-
-            if (isFreeModeActive($pdo)) {
-                echo json_encode([
-                    "success"   => true,
-                    "free_mode" => true,
-                    "message"   => "تم التحويل بنجاح (الوضع المجاني مفعل)"
-                ], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-
-            $pdo->beginTransaction();
-            $stmt = $pdo->prepare("SELECT account_number, balance FROM users WHERE account_number = ? OR full_account_number = ? LIMIT 1 FOR UPDATE");
-            $stmt->execute([$acc, $acc]);
-            $u = $stmt->fetch();
-            if (!$u) {
-                $pdo->rollBack();
-                echo json_encode(["success"=>false,"message"=>"الحساب غير موجود"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $real_acc = $u['account_number'];
-            $current_balance = floatval($u['balance']);
-            if ($current_balance < $amount) {
-                $pdo->rollBack();
-                echo json_encode(["success"=>false,"message"=>"الرصيد غير كافي"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $upd = $pdo->prepare("UPDATE users SET balance = balance - ? WHERE account_number = ?");
-            $upd->execute([$amount, $real_acc]);
-
-            $ins = $pdo->prepare("INSERT INTO transactions (account_number, amount, type, description) VALUES (?, ?, ?, ?)");
-            $ins->execute([$real_acc, $amount, "خصم", "تحويل نقدي بنكك # Transfe.21305230988"]);
-            $pdo->commit();
-
-            echo json_encode(["success"=>true,"message"=>"تم سحب المبلغ بنجاح"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== شحن الرصيد ======
-        if ($action === 'charge_balance') {
-            $acc = trim($_REQUEST['account_number'] ?? '');
-            $amount = floatval($_REQUEST['amount'] ?? 0);
-            if ($acc === '' || $amount <= 0) {
-                echo json_encode(["status"=>"error","message"=>"رقم الحساب أو المبلغ غير صحيح"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $pdo->beginTransaction();
-            $sel = $pdo->prepare("SELECT account_number FROM users WHERE account_number = ? OR full_account_number = ? LIMIT 1 FOR UPDATE");
-            $sel->execute([$acc, $acc]);
-            $u = $sel->fetch();
-            if (!$u) {
-                $pdo->rollBack();
-                echo json_encode(["status"=>"error","message"=>"لم يتم العثور على الحساب"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $real_acc = $u['account_number'];
-            $upd = $pdo->prepare("UPDATE users SET balance = balance + ? WHERE account_number = ?");
-            $upd->execute([$amount, $real_acc]);
-
-            $ins = $pdo->prepare("INSERT INTO transactions (account_number, amount, type, description) VALUES (?, ?, ?, ?)");
-            $ins->execute([$real_acc, $amount, "إيداع", "تحويل نقدي بنكك # Transfe.21305230988"]);
-            $pdo->commit();
-
-            echo json_encode(["status"=>"success","message"=>"تم شحن الرصيد بنجاح"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== إنشاء حساب جديد ======
-        if ($action === 'create_account') {
-            $username = trim($_REQUEST['username'] ?? '');
-            $password = $_REQUEST['password'] ?? '';
-            $account_type = $_REQUEST['account_type'] ?? 'savings';
-            if ($username === '' || $password === '') {
-                echo json_encode(["status"=>"error","message"=>"جميع الحقول مطلوبة"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $acc_num = strval(random_int(1000000, 9999999));
-            $chk = $pdo->prepare("SELECT id FROM users WHERE account_number = ? LIMIT 1");
-            for ($i = 0; $i < 10; $i++) {
-                $chk->execute([$acc_num]);
-                if (!$chk->fetch()) break;
-                $acc_num = strval(random_int(1000000, 9999999));
-            }
-            $ref  = generateReferenceNumber($acc_num);
-            $full = $acc_num . '0001';
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-
-            $total_users   = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
-            $blocked_users = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='blocked'")->fetchColumn();
-            $new_status    = ($total_users > 0 && $blocked_users == $total_users) ? 'blocked' : 'active';
-
-            $stmt = $pdo->prepare("
-                INSERT INTO users (account_number, username, full_name, password, plain_password, account_type, reference_number, full_account_number, balance, account_balance, status, role)
-                VALUES (?,?,?,?,?,?,?,?,0.00,0.00,?,'client')
-            ");
-            $ok = $stmt->execute([$acc_num, $username, $username, $hash, $password, $account_type, $ref, $full, $new_status]);
-            if ($ok) {
-                echo json_encode(["status"=>"success","account_number"=>$acc_num,"username"=>$username,"password"=>$password,"account_status"=>$new_status], JSON_UNESCAPED_UNICODE);
-            } else {
-                echo json_encode(["status"=>"error","message"=>"تعذر حفظ الحساب"], JSON_UNESCAPED_UNICODE);
-            }
-            exit;
-        }
-
-        // ====== تعديل بيانات المستخدم ======
-        if ($action === 'edit_user' || $action === 'search_edit_user') {
-            $uid = intval($_REQUEST['user_id'] ?? 0);
-            $new_name = trim($_REQUEST['new_username'] ?? '');
-            $new_pass = $_REQUEST['new_password'] ?? '';
-            if ($uid <= 0) {
-                echo json_encode(["status"=>"error","message"=>"بيانات غير صحيحة"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if ($action === 'search_edit_user' && $new_name === '' && $new_pass === '') {
-                echo json_encode(["status"=>"error","message"=>"أدخل بيانات للتعديل"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if ($new_name !== '') {
-                $pdo->prepare("UPDATE users SET username=?, full_name=? WHERE id=?")->execute([$new_name, $new_name, $uid]);
-            }
-            if ($new_pass !== '') {
-                $h = password_hash($new_pass, PASSWORD_DEFAULT);
-                $pdo->prepare("UPDATE users SET password=?, plain_password=? WHERE id=?")->execute([$h, $new_pass, $uid]);
-            }
-            echo json_encode(["status"=>"success","message"=>"تم حفظ التعديلات بنجاح"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== فك ارتباط الجهاز ======
-        if ($action === 'reset_device') {
-            $acc = trim($_REQUEST['account_number'] ?? '');
-            if ($acc === '') {
-                echo json_encode(["status"=>"error","message"=>"أدخل رقم الحساب"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $s = $pdo->prepare("UPDATE users SET device_id=NULL WHERE account_number=? OR full_account_number=?");
-            $s->execute([$acc, $acc]);
-            if ($s->rowCount() > 0) echo json_encode(["status"=>"success","message"=>"تم فك ارتباط الجهاز بنجاح"], JSON_UNESCAPED_UNICODE);
-            else echo json_encode(["status"=>"error","message"=>"رقم الحساب غير موجود"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== حظر / فك حظر / حذف ======
-        if ($action === 'admin_action') {
-            $acc = trim($_REQUEST['account_number'] ?? '');
-            $act = $_REQUEST['admin_action'] ?? '';
-            if ($acc === '') {
-                echo json_encode(["status"=>"error","message"=>"أدخل رقم الحساب"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $s = $pdo->prepare("SELECT id, status FROM users WHERE account_number=? OR full_account_number=? LIMIT 1");
-            $s->execute([$acc, $acc]);
-            $u = $s->fetch();
-            if (!$u) {
-                echo json_encode(["status"=>"error","message"=>"رقم الحساب غير موجود"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if ($act === 'block') {
-                if ($u['status'] === 'blocked') { echo json_encode(["status"=>"error","message"=>"الحساب محظور بالفعل"], JSON_UNESCAPED_UNICODE); exit; }
-                $pdo->prepare("UPDATE users SET status='blocked' WHERE id=?")->execute([$u['id']]);
-                echo json_encode(["status"=>"success","message"=>"تم حظر المستخدم بنجاح"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if ($act === 'unblock') {
-                if ($u['status'] === 'active') { echo json_encode(["status"=>"error","message"=>"الحساب نشط بالفعل"], JSON_UNESCAPED_UNICODE); exit; }
-                $pdo->prepare("UPDATE users SET status='active' WHERE id=?")->execute([$u['id']]);
-                echo json_encode(["status"=>"success","message"=>"تم فك الحظر بنجاح"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            exit;
-        }
-
-        // ====== عرض المستخدمين ======
-        if ($action === 'list_users') {
-            $rows = $pdo->query("SELECT id, account_number, username, plain_password, status, device_id, balance FROM users ORDER BY id DESC")->fetchAll();
-            $list = []; $a = 0; $b = 0;
-            foreach ($rows as $row) {
-                if ($row['status'] === 'active') $a++; else $b++;
-                $list[] = [
-                    "id"             => (int)$row['id'],
-                    "account_number" => $row['account_number'],
-                    "username"       => $row['username'],
-                    "password"       => ($row['plain_password'] !== null && $row['plain_password'] !== '') ? $row['plain_password'] : '—',
-                    "status"         => $row['status'],
-                    "balance"        => (float)$row['balance'],
-                    "link_status"    => !empty($row['device_id']) ? 'مرتبط' : 'غير مرتبط'
-                ];
-            }
-            echo json_encode(["status"=>"success","total"=>count($list),"active"=>$a,"blocked"=>$b,"users"=>$list], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== إجراء سريع على صف مستخدم ======
-        if ($action === 'row_action_by_account') {
-            $acc = trim($_REQUEST['account_number'] ?? '');
-            $act = trim($_REQUEST['row_action'] ?? '');
-            if ($acc === '') { echo json_encode(["status"=>"error","message"=>"رقم الحساب مفقود"], JSON_UNESCAPED_UNICODE); exit; }
-            if ($act === 'delete') {
-                $s = $pdo->prepare("DELETE FROM users WHERE account_number = ?");
-                $s->execute([$acc]);
-                echo json_encode(["status"=>$s->rowCount()>0?"success":"error","message"=>$s->rowCount()>0?"تم حذف المستخدم نهائياً":"لم يتم العثور على الحساب"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if ($act === 'block') {
-                $pdo->prepare("UPDATE users SET status='blocked' WHERE account_number = ?")->execute([$acc]);
-                echo json_encode(["status"=>"success","message"=>"تم حظر المستخدم"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if ($act === 'unblock') {
-                $pdo->prepare("UPDATE users SET status='active' WHERE account_number = ?")->execute([$acc]);
-                echo json_encode(["status"=>"success","message"=>"تم فك الحظر"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            echo json_encode(["status"=>"error","message"=>"إجراء غير معروف"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== الإجراءات الجماعية المطلوبة فقط (حظر، فك حظر، شحن) ======
-        if ($action === 'bulk_block_all') {
-            $cnt = $pdo->exec("UPDATE users SET status='blocked'");
-            echo json_encode(["status"=>"success","message"=>"تم حظر جميع المستخدمين ({$cnt})"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-        if ($action === 'bulk_unblock_all') {
-            $cnt = $pdo->exec("UPDATE users SET status='active'");
-            echo json_encode(["status"=>"success","message"=>"تم فك حظر جميع المستخدمين ({$cnt})"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-        if ($action === 'bulk_charge_all') {
-            $amount = floatval($_REQUEST['amount'] ?? 0);
-            if ($amount <= 0) { echo json_encode(["status"=>"error","message"=>"أدخل مبلغ صحيح"], JSON_UNESCAPED_UNICODE); exit; }
-            $stmt = $pdo->prepare("UPDATE users SET balance = balance + ?");
-            $stmt->execute([$amount]);
-            $cnt = $stmt->rowCount();
-            echo json_encode(["status"=>"success","message"=>"تم شحن {$amount} لجميع المستخدمين ({$cnt})"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== رسالة ترحيبية ======
-        if ($action === 'load_welcome_message') {
-            $row = $pdo->query("SELECT id, title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1")->fetch();
-            if (!$row) {
-                $pdo->exec("INSERT INTO welcome_message (title, message, is_active) VALUES ('أهلاً بك','مرحباً بك في تطبيق بنكك، نتمنى لك تجربة سعيدة!',0)");
-                $row = $pdo->query("SELECT id, title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1")->fetch();
-            }
-            echo json_encode(["status"=>"success","title"=>$row['title'],"message"=>$row['message'],"is_active"=>(int)$row['is_active']], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        if ($action === 'update_welcome_message') {
-            $title = trim($_REQUEST['title'] ?? 'أهلاً بك');
-            $message = trim($_REQUEST['message'] ?? '');
-            $is_active = (int)($_REQUEST['is_active'] ?? 0);
-            $chk = $pdo->query("SELECT id FROM welcome_message ORDER BY id ASC LIMIT 1")->fetch();
-            if ($chk) {
-                $s = $pdo->prepare("UPDATE welcome_message SET title=?, message=?, is_active=?, updated_at=NOW() WHERE id=?");
-                $ok = $s->execute([$title, $message, $is_active, (int)$chk['id']]);
-            } else {
-                $s = $pdo->prepare("INSERT INTO welcome_message (title, message, is_active) VALUES (?,?,?)");
-                $ok = $s->execute([$title, $message, $is_active]);
-            }
-            echo json_encode(["status"=>$ok?"success":"error","message"=>$ok?"تم الحفظ بنجاح":"فشل حفظ رسالة الترحيب"], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        if ($action === 'get_welcome_message') {
-            $row = $pdo->query("SELECT title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1")->fetch();
-            if ($row) echo json_encode(["status"=>"success","show"=>((int)$row['is_active']===1),"title"=>$row['title'],"message"=>$row['message']], JSON_UNESCAPED_UNICODE);
-            else echo json_encode(["status"=>"success","show"=>false,"title"=>"أهلاً بك","message"=>""], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // ====== بحث عن حساب ======
-        if ($action === 'search_account') {
-            $acc = trim($_REQUEST['account_number'] ?? '');
-            if ($acc === '') { echo json_encode(["status"=>"error","message"=>"أدخل رقم الحساب"], JSON_UNESCAPED_UNICODE); exit; }
-            $stmt = $pdo->prepare("SELECT id, account_number, username, full_name, plain_password, balance, status FROM users WHERE account_number = ? OR full_account_number = ? LIMIT 1");
-            $stmt->execute([$acc, $acc]);
-            $u = $stmt->fetch();
-            if (!$u) {
-                echo json_encode(["status"=>"error","message"=>"لا يوجد حساب بهذا الرقم"], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $pass = ($u['plain_password'] !== null && $u['plain_password'] !== '') ? $u['plain_password'] : '—';
-            echo json_encode([
-                "status"         => "success",
-                "id"             => (int)$u['id'],
-                "account_number" => $u['account_number'],
-                "username"       => $u['username'],
-                "password"       => $pass,
-                "balance"        => (float)$u['balance'],
-                "status_user"    => $u['status']
-            ], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        echo json_encode(["status"=>"error","message"=>"Action غير معروف"], JSON_UNESCAPED_UNICODE);
-        exit;
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        echo json_encode(["status"=>"error","message"=>"حدث خطأ في الخادم"], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-}
-
-$account_types = [
-    'savings' => ['name'=>'توفير','icon'=>'fa-piggy-bank','color'=>'#10b981'],
-    'current' => ['name'=>'جاري','icon'=>'fa-wallet','color'=>'#3b82f6'],
-    'premium' => ['name'=>'مميز','icon'=>'fa-crown','color'=>'#f59e0b']
-];
-?>
 <!DOCTYPE html>
-<html dir="rtl" lang="ar">
+<html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>𝐌𝐞𝐤𝐚 𝐏𝐫𝐨 | لوحة الإدارة</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Cairo',sans-serif;background:#0a0a1a;min-height:100vh;color:#fff;overflow-x:hidden}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إنشاء حساب جديد</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
 
-.top-bar{position:fixed;top:0;left:0;right:0;height:56px;background:linear-gradient(90deg,#dc2626,#b91c1c);display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:1000;box-shadow:0 4px 20px rgba(220,38,38,0.4)}
-.top-bar .brand{font-size:18px;font-weight:900;color:#fff;letter-spacing:1px}
-.top-bar .refresh-btn{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:8px 16px;border-radius:8px;cursor:pointer;font-family:'Cairo';font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;transition:0.3s}
-.top-bar .refresh-btn:hover{background:rgba(255,255,255,0.35);transform:scale(1.03)}
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top, #132238 0%, #09111d 100%);
+      color: #f1f5f9;
+    }
 
-.sidebar{position:fixed;top:56px;right:0;bottom:0;width:220px;background:#12122e;border-left:1px solid rgba(255,255,255,0.08);padding:15px 10px;z-index:999;overflow-y:auto}
-.sidebar-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:10px;cursor:pointer;color:rgba(255,255,255,0.65);font-weight:700;font-size:14px;margin-bottom:6px;transition:0.25s;user-select:none}
-.sidebar-item i{font-size:17px;width:22px;text-align:center}
-.sidebar-item:hover{background:rgba(255,255,255,0.06);color:#fff}
-.sidebar-item.active{background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;box-shadow:0 4px 15px rgba(220,38,38,0.35)}
-.sidebar-item.danger{color:#f87171}
-.sidebar-item.danger:hover{background:rgba(239,68,68,0.12);color:#fca5a5}
-.sidebar-item.danger.active{background:linear-gradient(135deg,#dc2626,#7f1d1d);color:#fff}
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(19, 34, 56, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: 18px;
+      padding: 28px 22px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
 
-.main-content{margin-right:220px;margin-top:56px;padding:24px;min-height:calc(100vh - 56px)}
-.page{display:none;animation:fadeIn 0.35s ease}
-.page.active{display:block}
-@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.page-title{font-size:22px;font-weight:900;color:#fff;margin-bottom:20px;display:flex;align-items:center;gap:10px}
-.page-title i{color:#dc2626}
+    h1 {
+      margin: 0 0 8px;
+      text-align: center;
+      font-size: 1.55rem;
+      color: #38bdf8;
+    }
 
-.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:25px}
-.stat-card{border-radius:14px;padding:20px;transition:0.3s;border:1px solid rgba(255,255,255,0.08)}
-.stat-card:hover{transform:translateY(-3px);box-shadow:0 8px 25px rgba(0,0,0,0.3)}
-.stat-card.blue{background:linear-gradient(135deg,#1e3a8a,#1d4ed8)}
-.stat-card.green{background:linear-gradient(135deg,#065f46,#059669)}
-.stat-card.red{background:linear-gradient(135deg,#7f1d1d,#b91c1c)}
-.stat-card.gold{background:linear-gradient(135deg,#78350f,#d97706)}
-.stat-card .stat-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:12px;background:rgba(255,255,255,0.15);color:#fff}
-.stat-card .stat-num{font-size:26px;font-weight:900;color:#fff;margin-bottom:4px}
-.stat-card .stat-lbl{font-size:12px;color:rgba(255,255,255,0.8);font-weight:600}
+    .subtitle {
+      margin: 0 0 22px;
+      text-align: center;
+      font-size: 0.92rem;
+      color: #94a3b8;
+    }
 
-.action-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:25px}
-.action-btn{border-radius:12px;padding:18px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;font-family:'Cairo';font-weight:700;font-size:13px;transition:0.3s;border:none}
-.action-btn i{font-size:24px;color:#fff}
-.action-btn:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,0.4)}
-.action-btn.withdraw{background:linear-gradient(135deg,#f59e0b,#d97706)}
-.action-btn.charge{background:linear-gradient(135deg,#3b82f6,#2563eb)}
-.action-btn.block{background:linear-gradient(135deg,#ef4444,#b91c1c)}
-.action-btn.unblock{background:linear-gradient(135deg,#10b981,#059669)}
-.action-btn.device{background:linear-gradient(135deg,#8b5cf6,#6d28d9)}
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.92rem;
+      color: #cbd5e1;
+    }
 
-.bulk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:25px}
-.bulk-btn{border-radius:14px;padding:22px 14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font-family:'Cairo';font-weight:700;font-size:14px;transition:0.3s;border:none;text-align:center}
-.bulk-btn i{font-size:30px;color:#fff}
-.bulk-btn:hover{transform:translateY(-3px);box-shadow:0 10px 25px rgba(0,0,0,0.5)}
-.bulk-btn.red{background:linear-gradient(135deg,#dc2626,#7f1d1d)}
-.bulk-btn.green{background:linear-gradient(135deg,#10b981,#065f46)}
-.bulk-btn.blue{background:linear-gradient(135deg,#3b82f6,#1e40af)}
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
 
-.table-wrap{background:#12122e;border:1px solid rgba(255,255,255,0.08);border-radius:14px;overflow:hidden;overflow-x:auto}
-.table{width:100%;border-collapse:collapse;font-size:13px;min-width:700px}
-.table thead th{background:rgba(220,38,38,0.15);color:#fca5a5;font-weight:800;padding:14px 12px;text-align:right;border-bottom:1px solid rgba(220,38,38,0.25);font-size:12px}
-.table tbody td{padding:13px 12px;border-bottom:1px solid rgba(255,255,255,0.05);color:rgba(255,255,255,0.85)}
-.table tbody tr:hover{background:rgba(220,38,38,0.04)}
-.badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;display:inline-block}
-.badge-active{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3)}
-.badge-blocked{background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3)}
-.badge-linked{background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3)}
-.badge-unlinked{background:rgba(156,163,175,0.15);color:#9ca3af;border:1px solid rgba(156,163,175,0.3)}
-.badge-balance{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3);font-weight:800;direction:ltr;display:inline-block}
-.row-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-.row-btn{width:30px;height:30px;border:none;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:12px;transition:0.2s}
-.row-btn.edit{background:rgba(59,130,246,0.25);color:#60a5fa}
-.row-btn.blk{background:rgba(245,158,11,0.25);color:#fbbf24}
-.row-btn.unb{background:rgba(16,185,129,0.25);color:#34d399}
-.row-btn.del{background:rgba(239,68,68,0.25);color:#f87171}
-.row-btn:hover{transform:scale(1.08)}
+    input:focus {
+      border-color: #38bdf8;
+    }
 
-.form-card{background:#12122e;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:25px;max-width:520px}
-.form-group{margin-bottom:16px}
-.form-group label{display:block;color:rgba(255,255,255,0.6);font-size:13px;font-weight:600;margin-bottom:6px}
-.form-control{width:100%;padding:11px 14px;background:#1a1a3e;border:1px solid rgba(255,255,255,0.1);border-radius:9px;color:#fff;font-size:14px;font-family:'Cairo';transition:0.3s}
-.form-control:focus{outline:none;border-color:#dc2626;background:#22224a}
-textarea.form-control{resize:vertical;min-height:110px}
+    button[type="submit"] {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
 
-.account-types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
-.account-type-option{cursor:pointer}
-.account-type-option input{display:none}
-.account-type-card{background:#1a1a3e;border:2px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px 6px;text-align:center;transition:0.3s}
-.account-type-option input:checked+.account-type-card{border-color:#dc2626;background:rgba(220,38,38,0.1)}
-.account-type-card .type-icon{font-size:20px;display:block;margin-bottom:4px}
-.account-type-card .type-name{font-size:12px;font-weight:600;color:rgba(255,255,255,0.75)}
+    button[type="submit"]:hover {
+      opacity: 0.94;
+    }
 
-.btn{width:100%;padding:12px;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;font-family:'Cairo';display:flex;align-items:center;justify-content:center;gap:8px;transition:0.3s}
-.btn-primary{background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff}
-.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 25px rgba(220,38,38,0.4)}
+    button[type="submit"]:active {
+      transform: scale(0.99);
+    }
 
-.switch-container{display:flex;align-items:center;justify-content:space-between;background:#1a1a3e;padding:14px;border-radius:10px;margin-bottom:16px;border:1px solid rgba(255,255,255,0.08)}
-.switch-label{color:#fff;font-weight:700;font-size:14px}
-.switch-label .desc{font-size:11px;color:rgba(255,255,255,0.4);font-weight:400;display:block;margin-top:2px}
-.switch{position:relative;display:inline-block;width:50px;height:28px;flex-shrink:0}
-.switch input{opacity:0;width:0;height:0}
-.slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:rgba(255,255,255,0.1);transition:.4s;border-radius:34px;border:1px solid rgba(255,255,255,0.1)}
-.slider:before{position:absolute;content:"";height:20px;width:20px;left:3px;bottom:3px;background:#fff;transition:.4s;border-radius:50%}
-input:checked+.slider{background:#10b981;border-color:#10b981}
-input:checked+.slider:before{transform:translateX(22px)}
+    button[type="submit"]:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
 
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);display:none;align-items:center;justify-content:center;z-index:2000;padding:20px}
-.modal-overlay.show{display:flex;animation:fadeIn 0.25s ease}
-.modal-box{background:#1a1a3e;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:25px;max-width:460px;width:100%;box-shadow:0 25px 80px rgba(0,0,0,0.7);animation:pop 0.3s ease}
-@keyframes pop{0%{transform:scale(0.92);opacity:0}100%{transform:scale(1);opacity:1}}
-.modal-box h3{color:#fff;font-size:17px;font-weight:800;margin-bottom:16px;display:flex;align-items:center;gap:8px}
-.modal-box h3 i{color:#dc2626}
-.modal-actions{display:flex;gap:10px;margin-top:20px}
-.modal-actions .btn{flex:1}
-.btn-cancel{background:rgba(255,255,255,0.08);color:#fff}
-.btn-cancel:hover{background:rgba(255,255,255,0.15)}
+    .alert {
+      display: none;
+      margin-top: 18px;
+      padding: 13px 14px;
+      border-radius: 10px;
+      font-size: 0.94rem;
+      line-height: 1.6;
+      text-align: center;
+    }
 
-.alert{padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:13px;display:none;align-items:center;gap:10px;border:1px solid transparent}
-.alert-error{background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.25);color:#f87171}
-.alert-success{background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.25);color:#34d399}
-.alert.show{display:flex}
+    .alert.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #a7f3d0;
+    }
 
-.free-mode-card{background:linear-gradient(135deg,#064e3b,#065f46);border:1px solid rgba(16,185,129,0.35);border-radius:16px;padding:28px;max-width:600px}
-.free-mode-card.off{background:linear-gradient(135deg,#1e293b,#334155);border-color:rgba(148,163,184,0.25)}
-.free-mode-card h3{font-size:20px;font-weight:900;color:#fff;margin-bottom:10px;display:flex;align-items:center;gap:10px}
-.free-mode-card p{color:rgba(255,255,255,0.75);font-size:13px;line-height:1.7;margin-bottom:18px}
-.free-mode-badge{display:inline-block;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:800;margin-bottom:16px}
-.free-mode-badge.on{background:rgba(16,185,129,0.25);color:#6ee7b7;border:1px solid rgba(16,185,129,0.5)}
-.free-mode-badge.off{background:rgba(148,163,184,0.2);color:#cbd5e1;border:1px solid rgba(148,163,184,0.4)}
-.free-mode-btn{width:100%;padding:14px;border:none;border-radius:11px;font-family:'Cairo';font-weight:800;font-size:15px;cursor:pointer;transition:0.3s;display:flex;align-items:center;justify-content:center;gap:9px}
-.free-mode-btn.enable{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
-.free-mode-btn.enable:hover{transform:translateY(-2px);box-shadow:0 8px 25px rgba(16,185,129,0.45)}
-.free-mode-btn.disable{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff}
-.free-mode-btn.disable:hover{transform:translateY(-2px);box-shadow:0 8px 25px rgba(239,68,68,0.45)}
+    .alert.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
 
-@media(max-width:900px){
-    .sidebar{width:70px;padding:10px 5px}
-    .sidebar-item span{display:none}
-    .sidebar-item{justify-content:center;padding:14px 0}
-    .main-content{margin-right:70px;padding:16px}
-    .stats-grid{grid-template-columns:repeat(2,1fr)}
-    .action-grid{grid-template-columns:repeat(2,1fr)}
-    .bulk-grid{grid-template-columns:1fr}
-}
-</style>
+    .acc-box {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px dashed rgba(52, 211, 153, 0.5);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #34d399;
+      direction: ltr;
+    }
+
+    .copy-btn {
+      margin-top: 10px;
+      padding: 7px 14px;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #ecfdf5;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      background: rgba(16, 185, 129, 0.32);
+    }
+  </style>
 </head>
 <body>
+  <div class="card">
+    <h1>إنشاء حساب جديد</h1>
+    <p class="subtitle">أدخل اسم المستخدم وكلمة المرور للحصول على رقم حساب</p>
 
-<div class="top-bar">
-    <div class="brand">𝐌𝐞𝐤𝐚 𝐏𝐫𝐨</div>
-    <button class="refresh-btn" onclick="refreshAll()"><i class="fas fa-sync-alt"></i> تحديث</button>
-</div>
+    <form id="registerForm" autocomplete="off">
+      <label for="username">اسم المستخدم</label>
+      <input
+        type="text"
+        id="username"
+        name="username"
+        placeholder="مثال: AbdulAzizYahya66"
+        required
+      />
 
-<div class="sidebar">
-    <div class="sidebar-item active" data-page="home" onclick="switchPage('home')"><i class="fas fa-home"></i> <span>الرئيسية</span></div>
-    <div class="sidebar-item" data-page="users" onclick="switchPage('users')"><i class="fas fa-users"></i> <span>المستخدمون</span></div>
-    <div class="sidebar-item" data-page="welcome" onclick="switchPage('welcome')"><i class="fas fa-hand-sparkles"></i> <span>رسالة ترحيبية</span></div>
-    <div class="sidebar-item" data-page="register" onclick="switchPage('register')"><i class="fas fa-user-plus"></i> <span>إنشاء حساب</span></div>
-    <div class="sidebar-item" data-page="search" onclick="switchPage('search')"><i class="fas fa-search"></i> <span>بحث عن حساب</span></div>
-    <div class="sidebar-item" data-page="version" onclick="switchPage('version')"><i class="fas fa-cog"></i> <span>إعدادات النسخة</span></div>
-    <div class="sidebar-item danger" data-page="bulk" onclick="switchPage('bulk')"><i class="fas fa-layer-group"></i> <span>إجراءات جماعية</span></div>
-</div>
+      <label for="password">كلمة المرور</label>
+      <input
+        type="password"
+        id="password"
+        name="password"
+        placeholder="••••"
+        minlength="4"
+        required
+      />
 
-<div class="main-content">
+      <button type="submit" id="submitBtn">إنشاء الحساب</button>
+    </form>
 
-    <div id="alertBox" class="alert"></div>
+    <div id="resultBox" class="alert" role="alert"></div>
+  </div>
 
-    <!-- الرئيسية -->
-    <div id="page-home" class="page active">
-        <h2 class="page-title"><i class="fas fa-home"></i> الرئيسية</h2>
-        <div class="stats-grid">
-            <div class="stat-card blue">
-                <div class="stat-icon"><i class="fas fa-users"></i></div>
-                <div class="stat-num" id="home_total">0</div>
-                <div class="stat-lbl">إجمالي المستخدمين</div>
-            </div>
-            <div class="stat-card green">
-                <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
-                <div class="stat-num" id="home_active">0</div>
-                <div class="stat-lbl">الحسابات النشطة</div>
-            </div>
-            <div class="stat-card red">
-                <div class="stat-icon"><i class="fas fa-ban"></i></div>
-                <div class="stat-num" id="home_blocked">0</div>
-                <div class="stat-lbl">الحسابات المحظورة</div>
-            </div>
-            <div class="stat-card gold">
-                <div class="stat-icon"><i class="fas fa-coins"></i></div>
-                <div class="stat-num" id="home_balance">0</div>
-                <div class="stat-lbl">إجمالي الرصيد</div>
-            </div>
-        </div>
+  <script>
+    const form = document.getElementById('registerForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const resultBox = document.getElementById('resultBox');
 
-        <div class="action-grid">
-            <button class="action-btn withdraw" onclick="openWithdrawModal()"><i class="fas fa-hand-holding-usd"></i> سحب الرصيد</button>
-            <button class="action-btn charge" onclick="openChargeModal()"><i class="fas fa-plus-circle"></i> شحن الرصيد</button>
-            <button class="action-btn block" onclick="openBlockModal()"><i class="fas fa-ban"></i> حظر مستخدم</button>
-            <button class="action-btn unblock" onclick="openUnblockModal()"><i class="fas fa-unlock"></i> فك حظر مستخدم</button>
-            <button class="action-btn device" onclick="openDeviceModal()"><i class="fas fa-mobile-alt"></i> فك ارتباط الجهاز</button>
-        </div>
-    </div>
+    function showBox(type, message, accountNumber = '') {
+      resultBox.className = `alert ${type}`;
+      resultBox.style.display = 'block';
+      resultBox.innerHTML = '';
 
-    <!-- عرض المستخدمين -->
-    <div id="page-users" class="page">
-        <h2 class="page-title"><i class="fas fa-users"></i> المستخدمون</h2>
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>اسم المستخدم</th>
-                        <th>رقم الحساب</th>
-                        <th>الحالة</th>
-                        <th>الرصيد</th>
-                        <th>الارتباط</th>
-                        <th>الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody id="usersBody">
-                    <tr><td colspan="6" style="text-align:center;padding:25px;color:rgba(255,255,255,0.4)">جاري التحميل...</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+      const msgEl = document.createElement('div');
+      msgEl.textContent = message;
+      resultBox.appendChild(msgEl);
 
-    <!-- رسالة ترحيبية -->
-    <div id="page-welcome" class="page">
-        <h2 class="page-title"><i class="fas fa-hand-sparkles"></i> رسالة ترحيبية</h2>
-        <div class="form-card">
-            <div class="form-group">
-                <label>عنوان الرسالة</label>
-                <input type="text" id="welcome_title" class="form-control" placeholder="مثال: أهلاً بك">
-            </div>
-            <div class="form-group">
-                <label>نص الرسالة</label>
-                <textarea id="welcome_message" class="form-control" placeholder="اكتب رسالة الترحيب..."></textarea>
-            </div>
-            <div class="switch-container">
-                <div class="switch-label">تفعيل الرسالة <span class="desc">عند التفعيل ستظهر للمستخدم</span></div>
-                <label class="switch">
-                    <input type="checkbox" id="welcome_active">
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <button class="btn btn-primary" onclick="saveWelcomeMessage()"><i class="fas fa-save"></i> حفظ</button>
-        </div>
-    </div>
+      if (type === 'success' && accountNumber) {
+        const accEl = document.createElement('div');
+        accEl.className = 'acc-box';
+        accEl.textContent = accountNumber;
+        resultBox.appendChild(accEl);
 
-    <!-- إعدادات النسخة (الوضع المجاني) -->
-    <div id="page-version" class="page">
-        <h2 class="page-title"><i class="fas fa-cog"></i> إعدادات النسخة</h2>
-        <div class="free-mode-card" id="freeModeCard">
-            <h3><i class="fas fa-gift"></i> الوضع المجاني</h3>
-            <div class="free-mode-badge off" id="freeModeBadge">الوضع المجاني: OFF</div>
-            <p>
-                عند تفعيل الوضع المجاني، يتم تحويل جميع المستخدمين من التطبيق <b>بدون خصم أي مبلغ من رصيدهم نهائياً</b>.
-                الرصيد يبقى كما هو تماماً، والتحويل يتم مجاناً لجميع المستخدمين.
-            </p>
-            <button class="free-mode-btn enable" id="freeModeBtn" onclick="toggleFreeMode()">
-                <i class="fas fa-gift"></i> <span id="freeModeBtnText">تفعيل الوضع المجاني</span>
-            </button>
-        </div>
-    </div>
-
-    <!-- إنشاء حساب جديد -->
-    <div id="page-register" class="page">
-        <h2 class="page-title"><i class="fas fa-user-plus"></i> إنشاء حساب جديد</h2>
-        <div class="form-card">
-            <form id="formRegister" autocomplete="off">
-                <div class="form-group">
-                    <label>اسم العميل</label>
-                    <input type="text" id="reg_username" class="form-control" placeholder="أدخل اسم العميل" required>
-                </div>
-                <div class="form-group">
-                    <label>كلمة المرور</label>
-                    <input type="text" id="reg_password" class="form-control" placeholder="أدخل كلمة المرور" required minlength="4">
-                </div>
-                <div class="form-group">
-                    <label>نوع الحساب</label>
-                    <div class="account-types">
-                        <?php foreach($account_types as $k=>$t): ?>
-                        <label class="account-type-option">
-                            <input type="radio" name="acc_type" value="<?= $k ?>" <?= $k==='savings'?'checked':'' ?>>
-                            <div class="account-type-card">
-                                <span class="type-icon" style="color:<?= $t['color'] ?>"><i class="fas <?= $t['icon'] ?>"></i></span>
-                                <span class="type-name"><?= $t['name'] ?></span>
-                            </div>
-                        </label>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-user-plus"></i> إنشاء الحساب</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- البحث عن حساب -->
-    <div id="page-search" class="page">
-        <h2 class="page-title"><i class="fas fa-search"></i> البحث عن حساب</h2>
-        <div class="form-card" style="max-width:600px;margin-bottom:20px">
-            <div class="form-group" style="margin-bottom:0">
-                <label>أدخل رقم الحساب</label>
-                <div style="display:flex;gap:8px">
-                    <input type="text" id="search_account_input" class="form-control" placeholder="مثال: 1234567" style="direction:ltr" onkeypress="if(event.key==='Enter'){doSearchAccount();}">
-                    <button class="btn btn-primary" style="width:auto;padding:0 22px" onclick="doSearchAccount()">
-                        <i class="fas fa-search"></i> بحث
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <div id="search_result_area" style="display:none">
-            <div class="form-card" style="max-width:600px">
-                <h3 style="color:#fff;font-size:16px;font-weight:800;margin-bottom:16px;display:flex;align-items:center;gap:8px">
-                    <i class="fas fa-id-card" style="color:#dc2626"></i> بيانات الحساب
-                </h3>
-
-                <div style="background:rgba(0,0,0,0.3);border-radius:10px;padding:15px;margin-bottom:18px">
-                    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:13px">
-                        <span style="color:rgba(255,255,255,0.6)">اسم المستخدم</span>
-                        <span id="srch_username" style="font-weight:700;color:#fff"></span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:13px">
-                        <span style="color:rgba(255,255,255,0.6)">رقم الحساب</span>
-                        <span id="srch_account" style="font-weight:700;color:#fff;direction:ltr"></span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:13px">
-                        <span style="color:rgba(255,255,255,0.6)">كلمة المرور</span>
-                        <span id="srch_password" style="font-weight:700;color:#fbbf24;direction:ltr"></span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:13px">
-                        <span style="color:rgba(255,255,255,0.6)">الرصيد الحالي</span>
-                        <span id="srch_balance" style="font-weight:900;color:#34d399;direction:ltr;font-size:15px"></span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:9px 0;font-size:13px">
-                        <span style="color:rgba(255,255,255,0.6)">الحالة</span>
-                        <span id="srch_status"></span>
-                    </div>
-                </div>
-
-                <h3 style="color:#fff;font-size:15px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px">
-                    <i class="fas fa-cogs" style="color:#dc2626"></i> الإجراءات
-                </h3>
-                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
-                    <button class="btn" style="background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3)" onclick="searchAction('delete')">
-                        <i class="fas fa-trash-alt"></i> حذف الحساب
-                    </button>
-                    <button class="btn" id="srch_block_btn" style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3)" onclick="searchAction('block')">
-                        <i class="fas fa-ban"></i> حظر الحساب
-                    </button>
-                    <button class="btn" id="srch_unblock_btn" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3)" onclick="searchAction('unblock')">
-                        <i class="fas fa-unlock"></i> فك الحظر
-                    </button>
-                    <button class="btn" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3)" onclick="openSearchEditModal()">
-                        <i class="fas fa-edit"></i> تعديل البيانات
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- الإجراءات الجماعية (حظر جماعي / فك حظر جماعي / شحن جماعي فقط) -->
-    <div id="page-bulk" class="page">
-        <h2 class="page-title"><i class="fas fa-layer-group" style="color:#dc2626"></i> الإجراءات الجماعية</h2>
-        <div class="bulk-grid">
-            <button class="bulk-btn red" onclick="bulkAction('bulk_block_all','حظر جميع المستخدمين')"><i class="fas fa-ban"></i> حظر جماعي</button>
-            <button class="bulk-btn green" onclick="bulkAction('bulk_unblock_all','فك حظر جميع المستخدمين')"><i class="fas fa-unlock"></i> فك حظر جماعي</button>
-            <button class="bulk-btn blue" onclick="openBulkChargeModal()"><i class="fas fa-plus-circle"></i> شحن جماعي</button>
-        </div>
-    </div>
-
-</div>
-
-<!-- المودالات -->
-<div class="modal-overlay" id="modalBulkCharge">
-    <div class="modal-box">
-        <h3><i class="fas fa-plus-circle"></i> شحن جماعي لجميع المستخدمين</h3>
-        <div class="form-group">
-            <label>المبلغ لكل مستخدم</label>
-            <input type="number" id="bulk_charge_amount" class="form-control" placeholder="أدخل المبلغ">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalBulkCharge')">إلغاء</button>
-            <button class="btn btn-primary" onclick="doBulkCharge()">شحن للجميع</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalWithdraw">
-    <div class="modal-box">
-        <h3><i class="fas fa-hand-holding-usd"></i> سحب الرصيد</h3>
-        <div class="form-group">
-            <label>رقم الحساب</label>
-            <input type="text" id="wd_account" class="form-control" placeholder="أدخل رقم الحساب">
-        </div>
-        <div class="form-group">
-            <label>المبلغ</label>
-            <input type="number" id="wd_amount" class="form-control" placeholder="أدخل المبلغ">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalWithdraw')">إلغاء</button>
-            <button class="btn btn-primary" onclick="doWithdraw()">سحب</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalCharge">
-    <div class="modal-box">
-        <h3><i class="fas fa-plus-circle"></i> شحن الرصيد</h3>
-        <div class="form-group">
-            <label>رقم الحساب</label>
-            <input type="text" id="chg_account" class="form-control" placeholder="أدخل رقم الحساب">
-        </div>
-        <div class="form-group">
-            <label>المبلغ</label>
-            <input type="number" id="chg_amount" class="form-control" placeholder="أدخل المبلغ">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalCharge')">إلغاء</button>
-            <button class="btn btn-primary" onclick="doCharge()">شحن</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalBlock">
-    <div class="modal-box">
-        <h3><i class="fas fa-ban"></i> حظر مستخدم</h3>
-        <div class="form-group">
-            <label>رقم الحساب</label>
-            <input type="text" id="blk_account" class="form-control" placeholder="أدخل رقم الحساب">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalBlock')">إلغاء</button>
-            <button class="btn btn-primary" onclick="doBlock()">حظر</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalUnblock">
-    <div class="modal-box">
-        <h3><i class="fas fa-unlock"></i> فك حظر مستخدم</h3>
-        <div class="form-group">
-            <label>رقم الحساب</label>
-            <input type="text" id="unb_account" class="form-control" placeholder="أدخل رقم الحساب">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalUnblock')">إلغاء</button>
-            <button class="btn btn-primary" onclick="doUnblock()">فك الحظر</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalDevice">
-    <div class="modal-box">
-        <h3><i class="fas fa-mobile-alt"></i> فك ارتباط الجهاز</h3>
-        <div class="form-group">
-            <label>رقم الحساب</label>
-            <input type="text" id="dev_account" class="form-control" placeholder="أدخل رقم الحساب">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalDevice')">إلغاء</button>
-            <button class="btn btn-primary" onclick="doResetDevice()">فك الارتباط</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalEdit">
-    <div class="modal-box">
-        <h3><i class="fas fa-edit"></i> تعديل بيانات المستخدم</h3>
-        <div class="form-group">
-            <label>اسم المستخدم الجديد (اختياري)</label>
-            <input type="text" id="edit_username" class="form-control" placeholder="الاسم الجديد">
-        </div>
-        <div class="form-group">
-            <label>كلمة المرور الجديدة (اختياري)</label>
-            <input type="text" id="edit_password" class="form-control" placeholder="كلمة المرور الجديدة">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalEdit')">إلغاء</button>
-            <button class="btn btn-primary" onclick="saveEdit()">حفظ</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalSearchEdit">
-    <div class="modal-box">
-        <h3><i class="fas fa-edit"></i> تعديل بيانات الحساب</h3>
-        <div class="form-group">
-            <label>اسم المستخدم الجديد (اختياري)</label>
-            <input type="text" id="srch_edit_username" class="form-control" placeholder="اتركه فارغاً لعدم التغيير">
-        </div>
-        <div class="form-group">
-            <label>كلمة المرور الجديدة (اختياري)</label>
-            <input type="text" id="srch_edit_password" class="form-control" placeholder="اتركها فارغة لعدم التغيير">
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeModal('modalSearchEdit')">إلغاء</button>
-            <button class="btn btn-primary" onclick="saveSearchEdit()">حفظ</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay" id="modalSuccess">
-    <div class="modal-box" style="text-align:center">
-        <div style="width:60px;height:60px;background:rgba(16,185,129,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;font-size:28px;color:#10b981">
-            <i class="fas fa-check-circle"></i>
-        </div>
-        <h3 style="justify-content:center">تم إنشاء الحساب بنجاح</h3>
-        <div style="background:rgba(0,0,0,0.3);border-radius:10px;padding:15px;margin:15px 0;text-align:right">
-            <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:13px">
-                <span style="color:rgba(255,255,255,0.6)">اسم العميل</span><span id="res_username" style="font-weight:700"></span>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:13px">
-                <span style="color:rgba(255,255,255,0.6)">رقم الحساب</span><span id="res_account" style="font-weight:700;direction:ltr"></span>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:7px 0;font-size:13px">
-                <span style="color:rgba(255,255,255,0.6)">كلمة المرور</span><span id="res_password" style="font-weight:700;direction:ltr"></span>
-            </div>
-        </div>
-        <button class="btn btn-primary" onclick="closeModal('modalSuccess')">تم</button>
-    </div>
-</div>
-
-<script>
-let currentEditUserId = null;
-let searchedAccount = null;
-let freeModeEnabled = false;
-
-function switchPage(page){
-    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-    document.querySelectorAll('.sidebar-item').forEach(s=>s.classList.remove('active'));
-    document.getElementById('page-'+page).classList.add('active');
-    const si = document.querySelector('.sidebar-item[data-page="'+page+'"]');
-    if(si) si.classList.add('active');
-    if(page==='home') loadHomeStats();
-    if(page==='users') loadUsers();
-    if(page==='welcome') loadWelcomeMessage();
-    if(page==='version') loadFreeMode();
-    if(page==='search') { document.getElementById('search_result_area').style.display='none'; document.getElementById('search_account_input').focus(); }
-}
-
-function openModal(id){ document.getElementById(id).classList.add('show'); }
-function closeModal(id){ document.getElementById(id).classList.remove('show'); }
-
-function showMsg(type,msg){
-    const a = document.getElementById('alertBox');
-    a.className = 'alert alert-'+type+' show';
-    a.innerHTML = `<i class="fas ${type==='error'?'fa-exclamation-circle':'fa-check-circle'}"></i> <span>${msg}</span>`;
-    setTimeout(()=>a.classList.remove('show'), 5000);
-}
-
-function formatMoney(n){ return parseFloat(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-
-async function sendRequest(action, dataObj = {}){
-    let params = new URLSearchParams();
-    params.append('ajax','1'); params.append('action', action);
-    for (const key in dataObj) params.append(key, dataObj[key]);
-    const url = window.location.href.split('?')[0] + '?' + params.toString() + '&nocache=' + Date.now();
-    try {
-        const r = await fetch(url, { method:'GET', cache:'no-store' });
-        const text = await r.text();
-        try { return JSON.parse(text); } catch(e){ console.error(text); return null; }
-    } catch(e){ return null; }
-}
-
-function refreshAll(){
-    const active = document.querySelector('.page.active').id.replace('page-','');
-    if(active==='home') loadHomeStats();
-    if(active==='users') loadUsers();
-    if(active==='welcome') loadWelcomeMessage();
-    if(active==='version') loadFreeMode();
-    showMsg('success','تم التحديث');
-}
-
-async function loadHomeStats(){
-    const res = await sendRequest('dashboard_stats');
-    if(res && res.status==='success'){
-        document.getElementById('home_total').textContent = res.total;
-        document.getElementById('home_active').textContent = res.active;
-        document.getElementById('home_blocked').textContent = res.blocked;
-        document.getElementById('home_balance').textContent = formatMoney(res.total_balance);
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = 'نسخ رقم الحساب';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(accountNumber);
+            copyBtn.textContent = 'تم النسخ ✅';
+            setTimeout(() => (copyBtn.textContent = 'نسخ رقم الحساب'), 2000);
+          } catch (_) {
+            copyBtn.textContent = 'انسخ الرقم يدوياً';
+          }
+        });
+        resultBox.appendChild(copyBtn);
+      }
     }
-}
 
-async function loadUsers(){
-    const res = await sendRequest('list_users');
-    const body = document.getElementById('usersBody');
-    if(!res || res.status!=='success'){ body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:25px;color:#f87171">تعذر تحميل المستخدمين</td></tr>`; return; }
-    if(!res.users || res.users.length===0){ body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:25px;color:rgba(255,255,255,0.4)">لا يوجد مستخدمون</td></tr>`; return; }
-    body.innerHTML = res.users.map(u=>{
-        const acc = u.account_number;
-        const badge = u.status==='active' ? `<span class="badge badge-active">نشط</span>` : `<span class="badge badge-blocked">محظور</span>`;
-        const linkBadge = u.link_status==='مرتبط' ? `<span class="badge badge-linked">مرتبط</span>` : `<span class="badge badge-unlinked">غير مرتبط</span>`;
-        const balBadge = `<span class="badge badge-balance">${formatMoney(u.balance)}</span>`;
-        const blkBtn = u.status==='active'
-            ? `<button class="row-btn blk" onclick="rowAct('${acc}','block')" title="حظر"><i class="fas fa-ban"></i></button>`
-            : `<button class="row-btn unb" onclick="rowAct('${acc}','unblock')" title="فك حظر"><i class="fas fa-unlock"></i></button>`;
-        return `<tr>
-            <td>${u.username}</td>
-            <td style="direction:ltr;text-align:right">${acc}</td>
-            <td>${badge}</td>
-            <td>${balBadge}</td>
-            <td>${linkBadge}</td>
-            <td><div class="row-actions">
-                <button class="row-btn edit" onclick="openEditById(${u.id})" title="تعديل"><i class="fas fa-edit"></i></button>
-                ${blkBtn}
-                <button class="row-btn del" onclick="rowAct('${acc}','delete')" title="حذف"><i class="fas fa-trash-alt"></i></button>
-            </div></td>
-        </tr>`;
-    }).join('');
-}
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
 
-async function loadFreeMode(){
-    const res = await sendRequest('get_free_mode');
-    if(res && res.status === 'success'){
-        freeModeEnabled = !!res.enabled;
-        updateFreeModeUI();
-    }
-}
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
 
-function updateFreeModeUI(){
-    const card = document.getElementById('freeModeCard');
-    const badge = document.getElementById('freeModeBadge');
-    const btn = document.getElementById('freeModeBtn');
-    const btnText = document.getElementById('freeModeBtnText');
-
-    if(freeModeEnabled){
-        card.classList.remove('off');
-        badge.className = 'free-mode-badge on';
-        badge.textContent = 'الوضع المجاني: ON';
-        btn.className = 'free-mode-btn disable';
-        btnText.textContent = 'إلغاء الوضع المجاني';
-        btn.querySelector('i').className = 'fas fa-ban';
-    } else {
-        card.classList.add('off');
-        badge.className = 'free-mode-badge off';
-        badge.textContent = 'الوضع المجاني: OFF';
-        btn.className = 'free-mode-btn enable';
-        btnText.textContent = 'تفعيل الوضع المجاني';
-        btn.querySelector('i').className = 'fas fa-gift';
-    }
-}
-
-async function toggleFreeMode(){
-    const newState = freeModeEnabled ? 0 : 1;
-    const confirmMsg = newState === 1
-        ? 'هل أنت متأكد من تفعيل الوضع المجاني؟ سيتم تحويل جميع المستخدمين بدون خصم أي مبلغ من رصيدهم.'
-        : 'هل أنت متأكد من إلغاء الوضع المجاني؟ سيعود الخصم الطبيعي من الرصيد.';
-    if(!confirm(confirmMsg)) return;
-
-    const res = await sendRequest('toggle_free_mode', { enable: newState });
-    if(res && res.status === 'success'){
-        freeModeEnabled = !!res.enabled;
-        updateFreeModeUI();
-        showMsg('success', res.message);
-    } else {
-        showMsg('error', res.message || 'فشل تغيير الوضع المجاني');
-    }
-}
-
-function openWithdrawModal(){ openModal('modalWithdraw'); }
-async function doWithdraw(){
-    const acc = document.getElementById('wd_account').value.trim();
-    const amount = document.getElementById('wd_amount').value.trim();
-    if(!acc || !amount){ showMsg('error','أدخل رقم الحساب والمبلغ'); return; }
-    const res = await sendRequest('deduct_balance', { account_number: acc, amount: amount });
-    if(res && res.success){ showMsg('success', res.message); closeModal('modalWithdraw'); document.getElementById('wd_account').value=''; document.getElementById('wd_amount').value=''; loadHomeStats(); }
-    else if(res) showMsg('error', res.message);
-}
-
-function openChargeModal(){ openModal('modalCharge'); }
-async function doCharge(){
-    const acc = document.getElementById('chg_account').value.trim();
-    const amount = document.getElementById('chg_amount').value.trim();
-    if(!acc || !amount){ showMsg('error','أدخل رقم الحساب والمبلغ'); return; }
-    const res = await sendRequest('charge_balance', { account_number: acc, amount: amount });
-    if(res && res.status==='success'){ showMsg('success', res.message); closeModal('modalCharge'); document.getElementById('chg_account').value=''; document.getElementById('chg_amount').value=''; loadHomeStats(); }
-    else if(res) showMsg('error', res.message);
-}
-
-function openBlockModal(){ openModal('modalBlock'); }
-async function doBlock(){
-    const acc = document.getElementById('blk_account').value.trim();
-    if(!acc){ showMsg('error','أدخل رقم الحساب'); return; }
-    const res = await sendRequest('admin_action', { account_number: acc, admin_action: 'block' });
-    if(res && res.status==='success'){ showMsg('success', res.message); closeModal('modalBlock'); document.getElementById('blk_account').value=''; loadHomeStats(); }
-    else if(res) showMsg('error', res.message);
-}
-
-function openUnblockModal(){ openModal('modalUnblock'); }
-async function doUnblock(){
-    const acc = document.getElementById('unb_account').value.trim();
-    if(!acc){ showMsg('error','أدخل رقم الحساب'); return; }
-    const res = await sendRequest('admin_action', { account_number: acc, admin_action: 'unblock' });
-    if(res && res.status==='success'){ showMsg('success', res.message); closeModal('modalUnblock'); document.getElementById('unb_account').value=''; loadHomeStats(); }
-    else if(res) showMsg('error', res.message);
-}
-
-function openDeviceModal(){ openModal('modalDevice'); }
-async function doResetDevice(){
-    const acc = document.getElementById('dev_account').value.trim();
-    if(!acc){ showMsg('error','أدخل رقم الحساب'); return; }
-    const res = await sendRequest('reset_device', { account_number: acc });
-    if(res && res.status==='success'){ showMsg('success', res.message); closeModal('modalDevice'); document.getElementById('dev_account').value=''; }
-    else if(res) showMsg('error', res.message);
-}
-
-function openEditById(id){
-    currentEditUserId = id;
-    document.getElementById('edit_username').value = '';
-    document.getElementById('edit_password').value = '';
-    openModal('modalEdit');
-}
-async function saveEdit(){
-    const nn = document.getElementById('edit_username').value.trim();
-    const np = document.getElementById('edit_password').value;
-    if(!nn && !np){ showMsg('error','أدخل اسم أو كلمة مرور'); return; }
-    const res = await sendRequest('edit_user', { user_id: currentEditUserId, new_username: nn, new_password: np });
-    if(res && res.status==='success'){ showMsg('success', res.message); closeModal('modalEdit'); loadUsers(); }
-    else if(res) showMsg('error', res.message);
-}
-
-async function rowAct(acc, act){
-    if(!acc){ showMsg('error','رقم الحساب غير صالح'); return; }
-    if(act==='delete' && !confirm('هل أنت متأكد من حذف الحساب '+acc+'؟')) return;
-    const res = await sendRequest('row_action_by_account', { account_number: acc, row_action: act });
-    if(res && res.status==='success'){ showMsg('success', res.message); loadUsers(); loadHomeStats(); }
-    else if(res) showMsg('error', res.message);
-}
-
-async function loadWelcomeMessage(){
-    const res = await sendRequest('load_welcome_message');
-    if(res && res.status==='success'){
-        document.getElementById('welcome_title').value = res.title || '';
-        document.getElementById('welcome_message').value = res.message || '';
-        document.getElementById('welcome_active').checked = res.is_active == 1;
-    }
-}
-async function saveWelcomeMessage(){
-    const t = document.getElementById('welcome_title').value.trim();
-    const m = document.getElementById('welcome_message').value.trim();
-    const a = document.getElementById('welcome_active').checked ? 1 : 0;
-    if(!t || !m){ showMsg('error','أدخل العنوان والنص'); return; }
-    const res = await sendRequest('update_welcome_message', { title: t, message: m, is_active: a });
-    if(res && res.status==='success') showMsg('success', a==1 ? 'تم الحفظ والتفعيل' : 'تم الحفظ (غير مفعلة)');
-    else if(res) showMsg('error', res.message);
-}
-
-async function bulkAction(action, label){
-    if(!confirm('هل أنت متأكد من أنك تريد '+label+'؟')) return;
-    const res = await sendRequest(action);
-    if(res && res.status==='success'){ showMsg('success', res.message); loadHomeStats(); if(document.getElementById('page-users').classList.contains('active')) loadUsers(); }
-    else if(res) showMsg('error', res.message);
-}
-
-function openBulkChargeModal(){ document.getElementById('bulk_charge_amount').value=''; openModal('modalBulkCharge'); }
-async function doBulkCharge(){
-    const amount = document.getElementById('bulk_charge_amount').value.trim();
-    if(!amount || parseFloat(amount) <= 0){ showMsg('error','أدخل مبلغ صحيح'); return; }
-    if(!confirm('هل أنت متأكد من شحن جميع المستخدمين بمبلغ '+amount+'؟')) return;
-    const res = await sendRequest('bulk_charge_all', { amount: amount });
-    if(res && res.status==='success'){ showMsg('success', res.message); closeModal('modalBulkCharge'); loadHomeStats(); }
-    else if(res) showMsg('error', res.message);
-}
-
-async function doSearchAccount(){
-    const acc = document.getElementById('search_account_input').value.trim();
-    if(!acc){ showMsg('error','أدخل رقم الحساب'); return; }
-    const res = await sendRequest('search_account', { account_number: acc });
-    if(!res || res.status !== 'success'){
-        if(res) showMsg('error', res.message || 'لا يوجد حساب');
-        document.getElementById('search_result_area').style.display = 'none';
-        searchedAccount = null;
+      if (!username || !password) {
+        showBox('error', 'الرجاء إدخال اسم المستخدم وكلمة المرور.');
         return;
-    }
-    searchedAccount = res;
-    document.getElementById('srch_username').textContent = res.username || '—';
-    document.getElementById('srch_account').textContent  = res.account_number || '—';
-    document.getElementById('srch_password').textContent = res.password || '—';
-    document.getElementById('srch_balance').textContent  = formatMoney(res.balance);
-    document.getElementById('srch_status').innerHTML = res.status_user === 'active'
-        ? '<span class="badge badge-active">نشط</span>'
-        : '<span class="badge badge-blocked">محظور</span>';
-    document.getElementById('search_result_area').style.display = 'block';
-}
+      }
 
-async function searchAction(act){
-    if(!searchedAccount || !searchedAccount.account_number){ showMsg('error','ابحث عن حساب أولاً'); return; }
-    const acc = searchedAccount.account_number;
-    if(act === 'delete' && !confirm('هل أنت متأكد من حذف الحساب ' + acc + ' نهائياً؟')) return;
-    if(act === 'block' && searchedAccount.status_user === 'blocked'){ showMsg('error','الحساب محظور بالفعل'); return; }
-    if(act === 'unblock' && searchedAccount.status_user === 'active'){ showMsg('error','الحساب نشط بالفعل'); return; }
-    const res = await sendRequest('row_action_by_account', { account_number: acc, row_action: act });
-    if(res && res.status === 'success'){
-        showMsg('success', res.message);
-        if(act === 'delete'){
-            document.getElementById('search_result_area').style.display = 'none';
-            document.getElementById('search_account_input').value = '';
-            searchedAccount = null;
-        } else {
-            searchedAccount.status_user = (act === 'block') ? 'blocked' : 'active';
-            document.getElementById('srch_status').innerHTML = searchedAccount.status_user === 'active'
-                ? '<span class="badge badge-active">نشط</span>'
-                : '<span class="badge badge-blocked">محظور</span>';
+      if (password.length < 4) {
+        showBox('error', 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'جاري إنشاء الحساب...';
+      resultBox.className = 'alert';
+      resultBox.style.display = 'none';
+
+      try {
+        const response = await fetch('/register.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const rawText = await response.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          data = { status: 'error', message: rawText || 'استجابة غير متوقعة من السيرفر.' };
         }
-        loadHomeStats();
-    } else if(res){
-        showMsg('error', res.message);
-    }
-}
 
-function openSearchEditModal(){
-    if(!searchedAccount){ showMsg('error','ابحث عن حساب أولاً'); return; }
-    document.getElementById('srch_edit_username').value = '';
-    document.getElementById('srch_edit_password').value = '';
-    openModal('modalSearchEdit');
-}
+        const isSuccess =
+          (response.status >= 200 && response.status < 300) ||
+          data.status === 'success';
 
-async function saveSearchEdit(){
-    if(!searchedAccount || !searchedAccount.id){ showMsg('error','ابحث عن حساب أولاً'); return; }
-    const nn = document.getElementById('srch_edit_username').value.trim();
-    const np = document.getElementById('srch_edit_password').value;
-    if(!nn && !np){ showMsg('error','أدخل اسماً أو كلمة مرور'); return; }
-    const res = await sendRequest('search_edit_user', { user_id: searchedAccount.id, new_username: nn, new_password: np });
-    if(res && res.status === 'success'){
-        showMsg('success', res.message);
-        closeModal('modalSearchEdit');
-        if(nn) { document.getElementById('srch_username').textContent = nn; searchedAccount.username = nn; }
-        if(np) { document.getElementById('srch_password').textContent = np; searchedAccount.password = np; }
-    } else if(res){
-        showMsg('error', res.message);
-    }
-}
-
-document.getElementById('formRegister').addEventListener('submit', async e=>{
-    e.preventDefault();
-    const data = {
-        username: document.getElementById('reg_username').value.trim(),
-        password: document.getElementById('reg_password').value,
-        account_type: document.querySelector('input[name="acc_type"]:checked').value
-    };
-    const res = await sendRequest('create_account', data);
-    if(res && res.status==='success'){
-        document.getElementById('res_username').textContent = res.username;
-        document.getElementById('res_account').textContent = res.account_number;
-        document.getElementById('res_password').textContent = res.password;
-        openModal('modalSuccess');
-        document.getElementById('formRegister').reset();
-        loadHomeStats();
-    } else if(res) showMsg('error', res.message);
-});
-
-loadHomeStats();
-</script>
+        if (isSuccess) {
+          const acc = String(data.account_number || data.user?.account_number || '').trim();
+          const msg = data.message || 'تم إنشاء الحساب بنجاح.';
+          showBox('success', msg, acc);
+          form.reset();
+        } else {
+          showBox('error', `خطأ (HTTP ${response.status}): ${data.message || 'تعذر إنشاء الحساب.'}`);
+        }
+      } catch (err) {
+        showBox('error', 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'إنشاء الحساب';
+      }
+    });
+  </script>
 </body>
 </html>
