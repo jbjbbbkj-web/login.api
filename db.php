@@ -37,7 +37,8 @@ function meka_json_error(string $message, int $code = 500): void
 
 $databaseUrl = meka_env('DATABASE_URL');
 if ($databaseUrl === '') {
-    $databaseUrl = 'postgresql://maxpro_g8b4_user:ummP8XFFU2rDq2dI6GKg8wasssHJSAGv@dpg-dcqvceg8v5cc73ahjfeg-a/maxpro_g8b4';
+    error_log('DB Connection Error: DATABASE_URL is missing');
+    meka_json_error('إعدادات قاعدة البيانات غير مكتملة (DATABASE_URL مفقود).', 500);
 }
 
 $parts = parse_url($databaseUrl);
@@ -138,7 +139,7 @@ try {
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_balance NUMERIC(15,2) DEFAULT 0.00",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'active'",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS device_id VARCHAR(255)",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(255) DEFAULT 'client'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(20) DEFAULT 'client'",
         "ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS free_mode SMALLINT NOT NULL DEFAULT 0",
     ];
 
