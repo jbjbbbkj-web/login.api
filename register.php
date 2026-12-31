@@ -85,6 +85,19 @@ function recordTransaction(PDO $pdo, string $accountNumber, float $amount, strin
     }
 }
 
+function ensureWelcomeMessageTable(PDO $pdo): void
+{
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS welcome_message (
+            id SERIAL PRIMARY KEY,
+            title VARCHAR(255) NOT NULL DEFAULT 'أهلاً بك',
+            message TEXT NOT NULL DEFAULT '',
+            is_active SMALLINT NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
 function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameColumn, ?string $balanceCol): ?array
 {
     $deviceCols = detectDeviceColumns($columns);
@@ -119,7 +132,18 @@ if (!is_array($data)) {
     $data = $_POST;
 }
 
-$allowedActions = ['register', 'deposit', 'withdraw', 'search', 'ban', 'unban', 'unbind_device'];
+$allowedActions = [
+    'register',
+    'deposit',
+    'withdraw',
+    'search',
+    'ban',
+    'unban',
+    'unbind_device',
+    'load_welcome_message',
+    'update_welcome_message',
+    'get_welcome_message',
+];
 $action = strtolower(trim((string)($data['action'] ?? 'register')));
 if (!in_array($action, $allowedActions, true)) {
     $action = 'register';
@@ -130,6 +154,104 @@ try {
     $balanceCol = detectBalanceColumn($columns);
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
     $deviceCols = detectDeviceColumns($columns);
+
+    // --- تحميل الرسالة الترحيبية ---
+    if ($action === 'load_welcome_message') {
+        ensureWelcomeMessageTable($pdo);
+        $stmt = $pdo->query("SELECT id, title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1");
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row) {
+            $pdo->exec("
+                INSERT INTO welcome_message (title, message, is_active)
+                VALUES ('أهلاً بك', 'مرحباً بك في Meka Pro، نتمنى لك تجربة سعيدة!', 0)
+            ");
+            $stmt = $pdo->query("SELECT id, title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1");
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        }
+
+        echo json_encode([
+            'status'    => 'success',
+            'success'   => true,
+            'title'     => (string)$row['title'],
+            'message'   => (string)$row['message'],
+            'is_active' => (int)$row['is_active'],
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // --- حفظ / تفعيل الرسالة الترحيبية ---
+    if ($action === 'update_welcome_message') {
+        ensureWelcomeMessageTable($pdo);
+        $title = trim((string)($data['title'] ?? 'أهلاً بك'));
+        $message = trim((string)($data['message'] ?? ''));
+        $isActive = (int)($data['is_active'] ?? 0) === 1 ? 1 : 0;
+
+        if ($title === '' || $message === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل العنوان والنص.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $existingId = $pdo->query("SELECT id FROM welcome_message ORDER BY id ASC LIMIT 1")->fetchColumn();
+        if ($existingId !== false) {
+            $upd = $pdo->prepare("
+                UPDATE welcome_message
+                SET title = :title, message = :message, is_active = :is_active, updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id
+            ");
+            $upd->execute([
+                ':title'     => $title,
+                ':message'   => $message,
+                ':is_active' => $isActive,
+                ':id'        => (int)$existingId,
+            ]);
+        } else {
+            $ins = $pdo->prepare("
+                INSERT INTO welcome_message (title, message, is_active)
+                VALUES (:title, :message, :is_active)
+            ");
+            $ins->execute([
+                ':title'     => $title,
+                ':message'   => $message,
+                ':is_active' => $isActive,
+            ]);
+        }
+
+        echo json_encode([
+            'status'    => 'success',
+            'success'   => true,
+            'is_active' => $isActive,
+            'message'   => $isActive === 1 ? 'تم الحفظ والتفعيل' : 'تم الحفظ (غير مفعلة)',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // --- جلب الرسالة الترحيبية للتطبيق ---
+    if ($action === 'get_welcome_message') {
+        ensureWelcomeMessageTable($pdo);
+        $stmt = $pdo->query("SELECT title, message, is_active FROM welcome_message ORDER BY id ASC LIMIT 1");
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($row) {
+            echo json_encode([
+                'status'  => 'success',
+                'success' => true,
+                'show'    => ((int)$row['is_active'] === 1),
+                'title'   => (string)$row['title'],
+                'message' => (string)$row['message'],
+            ], JSON_UNESCAPED_UNICODE);
+        } else {
+            echo json_encode([
+                'status'  => 'success',
+                'success' => true,
+                'show'    => false,
+                'title'   => 'أهلاً بك',
+                'message' => '',
+            ], JSON_UNESCAPED_UNICODE);
+        }
+        exit;
+    }
 
     // --- بحث عن مستخدم ---
     if ($action === 'search') {
@@ -248,14 +370,14 @@ try {
         $pdo->commit();
 
         echo json_encode([
-            'status'         => 'success',
-            'success'        => true,
-            'action'         => 'unbind_device',
-            'message'        => 'تم فك ارتباط الجهاز بنجاح.',
-            'account_number' => (string)$user['account_number'],
-            'username'       => (string)$user['username'],
-            'cleared_records'=> $cleared,
-            'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : null,
+            'status'          => 'success',
+            'success'         => true,
+            'action'          => 'unbind_device',
+            'message'         => 'تم فك ارتباط الجهاز بنجاح.',
+            'account_number'  => (string)$user['account_number'],
+            'username'        => (string)$user['username'],
+            'cleared_records' => $cleared,
+            'balance'         => $balanceCol !== null ? (float)($user['balance'] ?? 0) : null,
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
