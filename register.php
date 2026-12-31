@@ -73,6 +73,19 @@ function connectPostgres(): PDO
     return new PDO($dsn, $user, $pass, $options);
 }
 
+function ensureUsersTable(PDO $pdo): void
+{
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            username VARCHAR(50) UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            account_number VARCHAR(7) UNIQUE NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )'
+    );
+}
+
 $rawBody = file_get_contents('php://input') ?: '';
 $input = json_decode($rawBody, true);
 if (!is_array($input)) {
@@ -105,6 +118,7 @@ if (mb_strlen($password) < 4) {
 
 try {
     $pdo = connectPostgres();
+    ensureUsersTable($pdo);
 
     $checkUser = $pdo->prepare('SELECT id FROM users WHERE username = :username LIMIT 1');
     $checkUser->execute([':username' => $username]);
