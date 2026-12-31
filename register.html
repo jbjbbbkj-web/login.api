@@ -5,145 +5,274 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>إنشاء حساب جديد</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
     body {
       margin: 0;
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 16px;
+      padding: 20px;
+      background: radial-gradient(circle at top, #132238 0%, #09111d 100%);
+      color: #f1f5f9;
     }
+
     .card {
       width: 100%;
       max-width: 400px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      background: rgba(19, 34, 56, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: 18px;
+      padding: 28px 22px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
     }
-    h1 { margin: 0 0 8px; font-size: 22px; text-align: center; color: #38bdf8; }
-    p.sub { margin: 0 0 20px; font-size: 13px; text-align: center; color: #94a3b8; }
-    label { display: block; font-size: 13px; margin-bottom: 6px; color: #cbd5e1; }
+
+    h1 {
+      margin: 0 0 8px;
+      text-align: center;
+      font-size: 1.55rem;
+      color: #38bdf8;
+    }
+
+    .subtitle {
+      margin: 0 0 22px;
+      text-align: center;
+      font-size: 0.92rem;
+      color: #94a3b8;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.92rem;
+      color: #cbd5e1;
+    }
+
     input {
       width: 100%;
-      padding: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
       border-radius: 10px;
-      border: 1px solid #475569;
+      border: 1px solid #334155;
       background: #0f172a;
-      color: #f8fafc;
-      font-size: 15px;
-      margin-bottom: 14px;
+      color: #ffffff;
+      font-size: 1rem;
       outline: none;
+      transition: border-color 0.2s;
     }
-    input:focus { border-color: #38bdf8; }
-    button {
+
+    input:focus {
+      border-color: #38bdf8;
+    }
+
+    button[type="submit"] {
       width: 100%;
-      padding: 12px;
+      padding: 13px;
       border: none;
       border-radius: 10px;
-      background: #0284c7;
-      color: #fff;
-      font-size: 15px;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #ffffff;
+      font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
     }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .result {
-      margin-top: 16px;
-      padding: 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      line-height: 1.6;
+
+    button[type="submit"]:hover {
+      opacity: 0.94;
+    }
+
+    button[type="submit"]:active {
+      transform: scale(0.99);
+    }
+
+    button[type="submit"]:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .alert {
       display: none;
-      word-break: break-word;
-      white-space: pre-wrap;
+      margin-top: 18px;
+      padding: 13px 14px;
+      border-radius: 10px;
+      font-size: 0.94rem;
+      line-height: 1.6;
+      text-align: center;
     }
-    .result.ok { display: block; background: #064e3b; border: 1px solid #10b981; color: #d1fae5; }
-    .result.err { display: block; background: #450a0a; border: 1px solid #ef4444; color: #fee2e2; }
+
+    .alert.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #a7f3d0;
+    }
+
+    .alert.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+
+    .acc-box {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px dashed rgba(52, 211, 153, 0.5);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #34d399;
+      direction: ltr;
+    }
+
+    .copy-btn {
+      margin-top: 10px;
+      padding: 7px 14px;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #ecfdf5;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      background: rgba(16, 185, 129, 0.32);
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>إنشاء حساب جديد</h1>
-    <p class="sub">أدخل اسم المستخدم وكلمة المرور للحصول على رقم حساب</p>
+    <p class="subtitle">أدخل اسم المستخدم وكلمة المرور للحصول على رقم حساب</p>
 
-    <form id="registerForm">
+    <form id="registerForm" autocomplete="off">
       <label for="username">اسم المستخدم</label>
-      <input id="username" type="text" required minlength="3" maxlength="50" autocomplete="username" />
+      <input
+        type="text"
+        id="username"
+        name="username"
+        placeholder="مثال: AbdulAzizYahya66"
+        required
+      />
 
       <label for="password">كلمة المرور</label>
-      <input id="password" type="password" required minlength="4" autocomplete="new-password" />
+      <input
+        type="password"
+        id="password"
+        name="password"
+        placeholder="••••"
+        minlength="4"
+        required
+      />
 
-      <button id="submitBtn" type="submit">إنشاء الحساب</button>
+      <button type="submit" id="submitBtn">إنشاء الحساب</button>
     </form>
 
-    <div id="resultBox" class="result"></div>
+    <div id="resultBox" class="alert" role="alert"></div>
   </div>
 
   <script>
-    const API_URL = "https://login-api-yj15.onrender.com/register.php";
+    const form = document.getElementById('registerForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const resultBox = document.getElementById('resultBox');
 
-    const form = document.getElementById("registerForm");
-    const submitBtn = document.getElementById("submitBtn");
-    const resultBox = document.getElementById("resultBox");
+    function showSuccess(message, accountNumber) {
+      resultBox.className = 'alert success';
+      resultBox.innerHTML = '';
 
-    function showMessage(text, isOk) {
-      resultBox.className = "result " + (isOk ? "ok" : "err");
-      resultBox.textContent = text;
+      const msgEl = document.createElement('div');
+      msgEl.textContent = message;
+      resultBox.appendChild(msgEl);
+
+      if (accountNumber) {
+        const accEl = document.createElement('div');
+        accEl.className = 'acc-box';
+        accEl.textContent = accountNumber;
+        resultBox.appendChild(accEl);
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = 'نسخ رقم الحساب';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(accountNumber);
+            copyBtn.textContent = 'تم النسخ ✅';
+            setTimeout(() => (copyBtn.textContent = 'نسخ رقم الحساب'), 2000);
+          } catch (_) {
+            copyBtn.textContent = 'انسخ الرقم يدوياً';
+          }
+        });
+        resultBox.appendChild(copyBtn);
+      }
     }
 
-    form.addEventListener("submit", async (e) => {
+    function showError(message) {
+      resultBox.className = 'alert error';
+      resultBox.textContent = message;
+    }
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const username = document.getElementById("username").value.trim();
-      const password = document.getElementById("password").value;
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      if (!username || !password) {
+        showError('الرجاء إدخال اسم المستخدم وكلمة المرور.');
+        return;
+      }
+
+      if (password.length < 4) {
+        showError('كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
+        return;
+      }
 
       submitBtn.disabled = true;
-      submitBtn.textContent = "جاري الإنشاء...";
-      resultBox.className = "result";
-      resultBox.textContent = "";
+      submitBtn.textContent = 'جاري إنشاء الحساب...';
+      resultBox.className = 'alert';
+      resultBox.style.display = 'none';
 
       try {
-        const response = await fetch(API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+        const response = await fetch('/register.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
         });
 
         const rawText = await response.text();
-        let data = null;
-
+        let data = {};
         try {
           data = JSON.parse(rawText);
-        } catch {
-          showMessage(
-            `الرد ليس JSON (HTTP ${response.status}):\n${rawText.slice(0, 250)}`,
-            false
-          );
-          return;
+        } catch (_) {
+          data = { status: 'error', message: rawText || 'استجابة غير متوقعة من السيرفر.' };
         }
 
-        if (!response.ok || !data.success) {
-          showMessage(
-            `خطأ (HTTP ${response.status}): ${data.error || data.message || JSON.stringify(data)}`,
-            false
-          );
-          return;
-        }
+        const isSuccess =
+          (response.status >= 200 && response.status < 300) ||
+          data.status === 'success';
 
-        showMessage(
-          `تم إنشاء الحساب بنجاح!\nاسم المستخدم: ${data.username}\nرقم الحساب: ${data.account_number}`,
-          true
-        );
-        form.reset();
+        if (isSuccess) {
+          const acc = data.account_number || data.user?.account_number || '';
+          const msg = data.message || 'تم إنشاء الحساب بنجاح.';
+          showSuccess(msg, acc);
+          form.reset();
+        } else {
+          showError(`خطأ (HTTP ${response.status}): ${data.message || 'تعذر إنشاء الحساب.'}`);
+        }
       } catch (err) {
-        showMessage(`فشل الاتصال بالشبكة: ${err.message}`, false);
+        showError('تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = "إنشاء الحساب";
+        submitBtn.textContent = 'إنشاء الحساب';
       }
     });
   </script>
