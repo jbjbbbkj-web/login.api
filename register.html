@@ -3,175 +3,526 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>انشاء حساب جديد دولة ماكس</title>
+  <title>انشاء حساب جديد - دولة ماكس</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg-deep: #071318;
-      --bg-mid: #0c2b30;
-      --border: rgba(45, 212, 191, 0.22);
-      --text: #f1fbf9;
-      --teal: #14b8a6;
-      --emerald: #10b981;
-      --amber: #f59e0b;
-      --shadow: 0 22px 50px rgba(0, 0, 0, 0.5);
-    }
-    * { box-sizing: border-box; font-family: "Cairo", system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: "Cairo", system-ui, sans-serif; }
+
     body {
-      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      margin: 0;
+      min-height: 100vh;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 16px;
-      background:
-        radial-gradient(circle at 15% 15%, rgba(20, 184, 166, 0.26), transparent 42%),
-        radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.22), transparent 45%),
-        linear-gradient(145deg, var(--bg-deep), var(--bg-mid));
-      color: var(--text);
+      color: #e5e7eb;
     }
-    .card {
-      width: 100%; max-width: 365px;
-      background: linear-gradient(180deg, rgba(23, 52, 64, 0.94), rgba(14, 33, 41, 0.97));
-      border: 1px solid var(--border); border-radius: 20px; padding: 20px 18px 16px;
-      box-shadow: var(--shadow); position: relative; overflow: hidden;
+
+    /* ===== بطاقة إنشاء الحساب ===== */
+    .register-card {
+      width: 100%;
+      max-width: 420px;
+      background: #000;
+      border: 2px solid #22c55e;
+      border-radius: 12px;
+      padding: 22px 18px 18px;
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.35);
+      text-align: center;
     }
-    .card::before {
-      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
-      background: linear-gradient(90deg, var(--teal), var(--emerald), var(--amber));
+
+    .register-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 16px;
     }
-    h1 { margin: 0 0 14px; text-align: center; font-size: 1.15rem; font-weight: 800; color: #5eead4; }
-    input {
-      width: 100%; padding: 10px 12px; margin-bottom: 10px; border-radius: 10px;
-      border: 1px solid rgba(148, 210, 200, 0.24);
-      background: rgba(7, 19, 24, 0.76); color: #ffffff; font-size: 0.92rem; outline: none;
+
+    .register-icon {
+      width: 38px;
+      height: 38px;
+      background: #22c55e;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      font-size: 1.4rem;
+      font-weight: 900;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.6);
     }
-    input:focus { border-color: var(--teal); }
-    button[type="submit"], .action-btn {
-      width: 100%; padding: 11px 12px; border: none; border-radius: 11px;
-      background: linear-gradient(135deg, #14b8a6, #059669); color: #ffffff;
-      font-size: 0.95rem; font-weight: 800; cursor: pointer; margin-bottom: 8px;
+
+    .register-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #34d399;
+      letter-spacing: 0.5px;
     }
-    button.withdraw-btn, button.ban-btn, button.delete-btn { background: linear-gradient(135deg, #f43f5e, #b91c1c); }
-    button.unban-btn { background: linear-gradient(135deg, #10b981, #047857); }
-    button.unbind-btn { background: linear-gradient(135deg, #f59e0b, #c2410c); }
+
+    .register-inner {
+      border: 1.5px solid #22c55e;
+      border-radius: 6px;
+      padding: 18px 14px;
+      background: #000;
+      margin-bottom: 16px;
+    }
+
+    .register-inner h2 {
+      margin: 0 0 16px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #22c55e;
+    }
+
+    .field { text-align: right; margin-bottom: 14px; }
+
+    .field label {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #22c55e;
+      margin-bottom: 6px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1.5px solid #22c55e;
+      background: #000;
+      color: #22c55e;
+      font-size: 1rem;
+      font-weight: 700;
+      outline: none;
+      transition: 0.2s;
+      text-align: right;
+    }
+
+    .field input::placeholder { color: rgba(34, 197, 94, 0.55); font-weight: 600; }
+
+    .field input:focus {
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
+      border-color: #34d399;
+    }
+
+    .field input[type="password"] { letter-spacing: 0.15em; }
+
+    .register-hint {
+      font-size: 0.88rem;
+      line-height: 1.8;
+      color: #e5e7eb;
+      margin: 6px 0 4px;
+      text-align: center;
+    }
+
+    .register-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #22ff2a;
+      color: #052e0b;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 0 15px rgba(34, 255, 42, 0.4);
+      margin-top: 6px;
+    }
+
+    .register-btn:hover { background: #16c91c; transform: translateY(-1px); }
+    .register-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+    .alert {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      text-align: center;
+      line-height: 1.6;
+    }
+    .alert.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1.5px solid #ef4444;
+      color: #fecaca;
+    }
+    .alert.success {
+      display: block;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1.5px solid #22c55e;
+      color: #bbf7d0;
+    }
+
+    /* ===== نافذة النجاح ===== */
+    .success-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+    .success-backdrop.open { display: flex; }
+
+    .success-card {
+      width: 100%;
+      max-width: 420px;
+      background: #000;
+      border: 2px solid #22c55e;
+      border-radius: 12px;
+      padding: 22px 18px 18px;
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.35);
+      animation: popIn 0.28s ease-out;
+      text-align: center;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .success-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .success-check {
+      width: 38px;
+      height: 38px;
+      background: #22c55e;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 1.5rem;
+      font-weight: 900;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.6);
+    }
+
+    .success-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #34d399;
+      letter-spacing: 0.5px;
+    }
+
+    .success-inner {
+      border: 1.5px solid #22c55e;
+      border-radius: 6px;
+      padding: 16px 12px;
+      background: #000;
+      margin-bottom: 16px;
+    }
+
+    .success-inner h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #22c55e;
+    }
+
+    .success-row {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #22c55e;
+      margin: 8px 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .success-row .value {
+      direction: ltr;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .success-note {
+      font-size: 0.95rem;
+      line-height: 1.8;
+      color: #e5e7eb;
+      margin: 14px 0 10px;
+    }
+
+    .success-balance {
+      font-size: 0.95rem;
+      line-height: 1.8;
+      color: #93c5fd;
+      margin: 6px 0 0;
+      font-weight: 600;
+    }
+
+    .success-balance .amount {
+      color: #60a5fa;
+      font-weight: 800;
+      direction: ltr;
+      display: inline-block;
+      margin: 0 4px;
+    }
+
+    .success-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #22ff2a;
+      color: #052e0b;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 0 15px rgba(34, 255, 42, 0.4);
+    }
+
+    .success-btn:hover { background: #16c91c; transform: translateY(-1px); }
+
+    /* ===== زر لوحة التحكم ===== */
+    .admin-entry {
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
+    }
+    .mini-admin-btn {
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-admin-btn:hover { background: rgba(34, 197, 94, 0.22); }
+
+    /* ===== لوحة التحكم ===== */
+    .admin-shell {
+      display: none;
+      width: 100%;
+      max-width: 980px;
+      min-height: 76vh;
+      background: #000;
+      border: 2px solid #22c55e;
+      border-radius: 14px;
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.35);
+      overflow: hidden;
+    }
+    .admin-shell.active { display: flex; }
+
+    .sidebar {
+      width: 225px;
+      background: #030a05;
+      border-left: 1px solid rgba(34, 197, 94, 0.25);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sidebar-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #22c55e;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .side-btn {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      background: #000;
+      color: #bbf7d0;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 8px;
+      text-align: right;
+    }
+    .side-btn.active {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #000;
+    }
+
+    .admin-content { flex: 1; padding: 20px; overflow-x: auto; }
+    .admin-section { display: none; }
+    .admin-section.active { display: block; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: #000;
+      border: 1.5px solid #22c55e;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .stat-label { font-size: 0.84rem; color: #86efac; margin-bottom: 6px; }
+    .stat-value { font-size: 1.25rem; font-weight: 800; color: #22c55e; direction: ltr; text-align: right; }
+
+    .search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .search-row input { margin-bottom: 0; }
+    .search-row button { width: auto; padding: 0 16px; margin-bottom: 0; white-space: nowrap; }
+
+    .table-wrap {
+      background: #000;
+      border: 1.5px solid #22c55e;
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 0.84rem; }
+    th, td { padding: 10px; border-bottom: 1px solid rgba(34, 197, 94, 0.2); text-align: right; color: #d1fae5; }
+    th { background: rgba(34, 197, 94, 0.15); color: #22c55e; font-weight: 800; }
+
+    .tbl-btn {
+      padding: 5px 8px;
+      border: none;
+      border-radius: 7px;
+      color: #000;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-left: 4px;
+    }
+    .tbl-btn.delete-btn { background: #ef4444; color:#fff; }
+    .tbl-btn.ban-btn { background: #f59e0b; }
+    .tbl-btn.unban-btn { background: #22c55e; }
+
+    .action-btn {
+      width: 100%;
+      padding: 11px 12px;
+      border: none;
+      border-radius: 10px;
+      background: #22ff2a;
+      color: #052e0b;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .action-btn:hover { background: #16c91c; }
+    .action-btn.withdraw-btn, .action-btn.ban-btn, .action-btn.delete-btn {
+      background: #ef4444; color: #fff;
+    }
+    .action-btn.unban-btn { background: #22c55e; color: #000; }
+    .action-btn.unbind-btn { background: #f59e0b; color: #000; }
+
     .btn-row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
     .btn-row-2 button { margin-bottom: 0; padding: 9px 6px; font-size: 0.84rem; }
     .btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
     .btn-row-3 button { margin-bottom: 0; padding: 9px 4px; font-size: 0.82rem; }
-    .card-footer { margin-top: 8px; display: flex; justify-content: center; }
-    .mini-admin-btn {
-      background: rgba(245, 158, 11, 0.14); color: #fde68a;
-      border: 1px solid rgba(245, 158, 11, 0.38); border-radius: 999px;
-      padding: 4px 12px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
-    }
-    .admin-shell {
-      display: none; width: 100%; max-width: 980px; min-height: 76vh;
-      background: linear-gradient(180deg, rgba(23, 52, 64, 0.96), rgba(11, 27, 34, 0.98));
-      border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden;
-    }
-    .admin-shell.active { display: flex; }
-    .sidebar {
-      width: 225px; background: rgba(7, 19, 24, 0.86);
-      border-left: 1px solid rgba(148, 210, 200, 0.16);
-      padding: 18px 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-    }
-    .sidebar-title { font-size: 1rem; font-weight: 800; color: #fcd34d; text-align: center; margin-bottom: 12px; }
-    .side-btn {
-      width: 100%; padding: 10px 12px; border-radius: 11px;
-      border: 1px solid rgba(148, 210, 200, 0.2);
-      background: rgba(23, 52, 64, 0.65); color: #e2e8f0;
-      font-size: 0.88rem; font-weight: 700; cursor: pointer; margin-bottom: 8px; text-align: right;
-    }
-    .side-btn.active {
-      background: linear-gradient(135deg, #f59e0b, #ea580c); border-color: transparent; color: #ffffff;
-    }
-    .admin-content { flex: 1; padding: 20px; overflow-x: auto; }
-    .admin-section { display: none; }
-    .admin-section.active { display: block; }
-    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
-    .stat-box {
-      background: rgba(7, 19, 24, 0.78); border: 1px solid rgba(148, 210, 200, 0.2);
-      border-radius: 14px; padding: 14px;
-    }
-    .stat-label { font-size: 0.84rem; color: #98b9bd; margin-bottom: 6px; }
-    .stat-value { font-size: 1.25rem; font-weight: 800; color: #5eead4; direction: ltr; text-align: right; }
-    .search-row { display: flex; gap: 8px; margin-bottom: 12px; }
-    .search-row input { margin-bottom: 0; }
-    .search-row button { width: auto; padding: 0 16px; margin-bottom: 0; white-space: nowrap; }
-    .table-wrap {
-      background: rgba(7, 19, 24, 0.78); border: 1px solid rgba(148, 210, 200, 0.18);
-      border-radius: 14px; overflow-x: auto;
-    }
-    table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 0.84rem; }
-    th, td { padding: 10px; border-bottom: 1px solid rgba(148, 210, 200, 0.12); text-align: right; }
-    th { background: rgba(20, 184, 166, 0.18); color: #5eead4; font-weight: 800; }
-    .tbl-btn {
-      padding: 5px 8px; border: none; border-radius: 7px; color: #ffffff;
-      font-size: 0.76rem; font-weight: 700; cursor: pointer; margin-left: 4px;
-    }
-    .alert {
-      display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px;
-      font-size: 0.86rem; text-align: center; line-height: 1.6;
-    }
-    .alert.error {
-      display: block; background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.55); color: #fecaca;
-    }
-    .alert.success {
-      display: block; background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.55); color: #d1fae5;
-    }
+
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(4, 10, 14, 0.78);
-      backdrop-filter: blur(8px); display: none; align-items: center;
-      justify-content: center; padding: 16px; z-index: 100;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.9);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
     }
     .modal-backdrop.open { display: flex; }
+
     .modal-card {
-      width: 100%; max-width: 350px;
-      background: linear-gradient(180deg, #173440, #0d2129);
-      border: 1px solid var(--border); border-radius: 18px; padding: 20px 18px;
-      box-shadow: var(--shadow); text-align: center;
+      width: 100%;
+      max-width: 350px;
+      background: #000;
+      border: 2px solid #22c55e;
+      border-radius: 12px;
+      padding: 20px 18px;
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.35);
+      text-align: center;
     }
-    .popup-title { font-size: 1rem; font-weight: 800; color: #6ee7b7; margin-bottom: 10px; line-height: 1.5; }
-    .popup-lines {
-      background: rgba(7, 19, 24, 0.82); border: 1px dashed rgba(52, 211, 153, 0.5);
-      border-radius: 12px; padding: 10px 12px; font-size: 0.88rem;
-      line-height: 1.8; color: #ecfdf5; text-align: right; margin-bottom: 10px;
-    }
-    .popup-footer { font-size: 0.86rem; font-weight: 700; color: #fde68a; margin-bottom: 12px; line-height: 1.6; }
-    .modal-actions { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; }
+    .modal-card h1 { color: #22c55e; font-size: 1.15rem; margin: 0 0 10px; }
+    .modal-card .sub { font-size: 0.8rem; color: #86efac; margin-bottom: 10px; }
+
     .btn-cancel {
-      padding: 10px; border-radius: 10px; border: 1px solid rgba(148, 210, 200, 0.25);
-      background: transparent; color: #e2e8f0; font-weight: 700; cursor: pointer;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      background: transparent;
+      color: #bbf7d0;
+      font-weight: 700;
+      cursor: pointer;
     }
     .btn-login-admin {
-      padding: 10px; border-radius: 10px; border: none;
-      background: linear-gradient(135deg, #f59e0b, #ea580c);
-      color: #ffffff; font-weight: 800; cursor: pointer;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      background: #22ff2a;
+      color: #052e0b;
+      font-weight: 800;
+      cursor: pointer;
     }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; margin-top: 10px; }
+
     @media (max-width: 760px) {
       .admin-shell.active { flex-direction: column; }
-      .sidebar { width: 100%; border-left: none; border-bottom: 1px solid rgba(148, 210, 200, 0.16); }
+      .sidebar { width: 100%; border-left: none; border-bottom: 1px solid rgba(34, 197, 94, 0.25); }
       .stats-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
+
   <!-- واجهة إنشاء الحساب -->
-  <div class="card" id="registerCard">
-    <h1>انشاء حساب جديد دولة ماكس</h1>
-
-    <form id="registerForm" autocomplete="off">
-      <input type="text" id="username" placeholder="ادخل اسم المستخدم" required />
-      <input type="password" id="password" placeholder="ادخل كلمة المرور" minlength="4" required />
-      <button type="submit" id="registerBtn">انشاء حساب جديد</button>
-    </form>
-
-    <div class="card-footer">
-      <button type="button" class="mini-admin-btn" id="openAdminModalBtn">لوحة التحكم</button>
+  <div class="register-card" id="registerCard">
+    <div class="register-header">
+      <div class="register-icon">＋</div>
+      <div class="register-title">حساب جديد</div>
     </div>
 
-    <div id="resultBox" class="alert" role="alert"></div>
+    <div class="register-inner">
+      <h2>إنشاء حساب جديد</h2>
+
+      <form id="registerForm" autocomplete="off">
+        <div class="field">
+          <label for="username">اسم المستخدم :</label>
+          <input type="text" id="username" placeholder="ادخل اسم المستخدم" required />
+        </div>
+
+        <div class="field">
+          <label for="password">كلمة المرور :</label>
+          <input type="password" id="password" placeholder="ادخل كلمة المرور" minlength="4" required />
+        </div>
+
+        <div class="register-hint">
+          سيتم إضافة رصيد مبدئي لحسابك تلقائياً<br />
+          عند إنشاء الحساب.
+        </div>
+
+        <button type="submit" class="register-btn" id="registerBtn">
+          إنشاء الحساب
+        </button>
+      </form>
+
+      <div id="resultBox" class="alert" role="alert"></div>
+    </div>
+
+    <div class="admin-entry">
+      <button type="button" class="mini-admin-btn" id="openAdminModalBtn">لوحة التحكم</button>
+    </div>
   </div>
 
   <!-- لوحة التحكم -->
@@ -185,7 +536,7 @@
       </div>
       <div>
         <button type="button" class="side-btn" id="logoutAdminBtn"
-          style="margin-bottom:0;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.5);">خروج</button>
+          style="margin-bottom:0;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.6);color:#fecaca;">خروج</button>
       </div>
     </aside>
 
@@ -222,7 +573,7 @@
       </section>
 
       <section id="sectionUsers" class="admin-section">
-        <h1 style="text-align:right;margin-bottom:12px;">المستخدمين</h1>
+        <h1 style="text-align:right;margin-bottom:12px;color:#22c55e;">المستخدمين</h1>
 
         <div class="search-row">
           <input type="text" id="userSearchInput" placeholder="بحث مستخدم (اسم المستخدم أو رقم الحساب)" />
@@ -251,7 +602,7 @@
       </section>
 
       <section id="sectionCreate" class="admin-section">
-        <h1 style="text-align:right;margin-bottom:12px;">إنشاء حساب</h1>
+        <h1 style="text-align:right;margin-bottom:12px;color:#22c55e;">إنشاء حساب</h1>
         <form id="adminCreateForm" autocomplete="off" style="max-width:400px;">
           <input type="text" id="adminNewUsername" placeholder="ادخل اسم المستخدم" required />
           <input type="password" id="adminNewPassword" placeholder="ادخل كلمة المرور" minlength="4" required />
@@ -263,24 +614,49 @@
   </div>
 
   <!-- نافذة النجاح -->
-  <div class="modal-backdrop" id="successPopup" aria-hidden="true">
-    <div class="modal-card">
-      <div class="popup-title">تم إنشاء الحساب بنجاح</div>
-      <div class="popup-lines" id="popupLines"></div>
-      <div class="popup-footer">
-        تم رصيدك الابتدائي 5 مليار جنيه<br />
-        شكرا لثقتكم بنا
+  <div class="success-backdrop" id="successBackdrop" aria-hidden="true">
+    <div class="success-card">
+      <div class="success-header">
+        <div class="success-check">✓</div>
+        <div class="success-title">تهانينا !</div>
       </div>
-      <button type="button" class="action-btn" id="closePopupBtn" style="margin-bottom:0;">موافق</button>
+
+      <div class="success-inner">
+        <h2>تم إنشاء حسابك بنجاح !</h2>
+
+        <div class="success-row">
+          <span>رقم حسابك :</span>
+          <span class="value" id="accNumber">----</span>
+        </div>
+
+        <div class="success-row">
+          <span>كلمة المرور :</span>
+          <span class="value" id="accPassword">----</span>
+        </div>
+
+        <div class="success-note">
+          يرجى حفظ هذه البيانات جيدًا لأنها<br />
+          معلومات الدخول الخاصة بك.
+        </div>
+
+        <div class="success-balance">
+          تم إضافة <span class="amount" id="accBalance">0</span> جنيه كرصيد مبدئي لحسابك.
+        </div>
+      </div>
+
+      <button type="button" class="success-btn" id="goHomeBtn">
+        الذهاب إلى الصفحة الرئيسية
+      </button>
     </div>
   </div>
 
   <!-- نافذة دخول لوحة التحكم -->
   <div class="modal-backdrop" id="adminModal" aria-hidden="true">
     <div class="modal-card">
-      <h1 style="margin-bottom:8px;">لوحة التحكم</h1>
-      <div style="font-size:0.8rem;color:#98b9bd;margin-bottom:10px;">أدخل كلمة مرور المدير للدخول</div>
-      <input type="password" id="adminPasswordInput" placeholder="كلمة المرور" />
+      <h1>لوحة التحكم</h1>
+      <div class="sub">أدخل كلمة مرور المدير للدخول</div>
+      <input type="password" id="adminPasswordInput" placeholder="كلمة المرور"
+        style="width:100%;padding:11px 12px;border-radius:8px;border:1.5px solid #22c55e;background:#000;color:#22c55e;font-size:1rem;text-align:right;outline:none;" />
       <div id="modalAlertBox" class="alert" role="alert"></div>
       <div class="modal-actions">
         <button type="button" class="btn-cancel" id="closeAdminModalBtn">إلغاء</button>
@@ -300,8 +676,7 @@
     const adminCreateResultBox = document.getElementById('adminCreateResultBox');
     const adminModal = document.getElementById('adminModal');
     const modalAlertBox = document.getElementById('modalAlertBox');
-    const successPopup = document.getElementById('successPopup');
-    const popupLines = document.getElementById('popupLines');
+    const successBackdrop = document.getElementById('successBackdrop');
     const usersTableBody = document.getElementById('usersTableBody');
 
     const sideBtns = document.querySelectorAll('.side-btn[data-section]');
@@ -327,19 +702,16 @@
       targetBox.textContent = message;
     }
 
-    function openSuccessPopup(username, accountNumber, password) {
-      popupLines.innerHTML = `
-        <div>دولة ماكس</div>
-        <div>اسم المستخدم: ${username}</div>
-        <div>رقم الحساب: ${accountNumber}</div>
-        <div>كلمة المرور: ${password}</div>
-      `;
-      successPopup.classList.add('open');
+    function showSuccessPopup(accountNumber, password, balance) {
+      document.getElementById('accNumber').textContent = accountNumber || '----';
+      document.getElementById('accPassword').textContent = password || '----';
+      document.getElementById('accBalance').textContent = balance || '0';
+      successBackdrop.classList.add('open');
     }
 
-    document.getElementById('closePopupBtn').addEventListener('click', () => {
-      successPopup.classList.remove('open');
-    });
+    function hideSuccessPopup() {
+      successBackdrop.classList.remove('open');
+    }
 
     async function postApi(payload) {
       const response = await fetch('/register.php', {
@@ -364,27 +736,32 @@
       const orig = btn.textContent;
 
       btn.disabled = true;
-      btn.textContent = 'جاري انشاء الحساب';
+      btn.textContent = 'جاري إنشاء الحساب...';
       resultBox.style.display = 'none';
 
       try {
         const { ok, data } = await postApi({ action: 'register', username, password });
         if (ok) {
           registerForm.reset();
-          openSuccessPopup(
-            String(data.username || username),
+          showSuccessPopup(
             String(data.account_number || ''),
-            String(data.password || password)
+            String(data.password || password),
+            Number(data.balance || 0)
           );
         } else {
           showAlert(resultBox, 'error', data.message || 'تعذر إنشاء الحساب');
         }
       } catch (_) {
-        showAlert(resultBox, 'error', 'تعذر الاتصال');
+        showAlert(resultBox, 'error', 'تعذر الاتصال بالخادم');
       } finally {
         btn.disabled = false;
         btn.textContent = orig;
       }
+    });
+
+    document.getElementById('goHomeBtn').addEventListener('click', () => {
+      hideSuccessPopup();
+      // window.location.href = '/home.html';
     });
 
     adminCreateForm.addEventListener('submit', async (e) => {
@@ -402,10 +779,10 @@
         const { ok, data } = await postApi({ action: 'admin_create_user', username, password });
         if (ok) {
           adminCreateForm.reset();
-          openSuccessPopup(
+          showSuccessPopup(
             String(data.username || username),
-            String(data.account_number || ''),
-            password
+            password,
+            Number(data.balance || 0)
           );
           loadAdminStats();
         } else {
@@ -457,7 +834,7 @@
             <td style="direction:ltr;text-align:right;">${bal}</td>
             <td>
               <button type="button" class="tbl-btn delete-btn" onclick="tableAction('delete_user', '${acc}')">حذف</button>
-              <button type="button" class="tbl-btn unbind-btn" onclick="tableAction('ban', '${acc}')">حظر</button>
+              <button type="button" class="tbl-btn ban-btn" onclick="tableAction('ban', '${acc}')">حظر</button>
               <button type="button" class="tbl-btn unban-btn" onclick="tableAction('unban', '${acc}')">فك حظر</button>
             </td>
           </tr>
