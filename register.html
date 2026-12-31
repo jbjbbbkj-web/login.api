@@ -184,15 +184,16 @@
     const submitBtn = document.getElementById('submitBtn');
     const resultBox = document.getElementById('resultBox');
 
-    function showSuccess(message, accountNumber) {
-      resultBox.className = 'alert success';
+    function showBox(type, message, accountNumber = '') {
+      resultBox.className = `alert ${type}`;
+      resultBox.style.display = 'block';
       resultBox.innerHTML = '';
 
       const msgEl = document.createElement('div');
       msgEl.textContent = message;
       resultBox.appendChild(msgEl);
 
-      if (accountNumber) {
+      if (type === 'success' && accountNumber) {
         const accEl = document.createElement('div');
         accEl.className = 'acc-box';
         accEl.textContent = accountNumber;
@@ -215,11 +216,6 @@
       }
     }
 
-    function showError(message) {
-      resultBox.className = 'alert error';
-      resultBox.textContent = message;
-    }
-
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
 
@@ -227,12 +223,12 @@
       const password = document.getElementById('password').value;
 
       if (!username || !password) {
-        showError('الرجاء إدخال اسم المستخدم وكلمة المرور.');
+        showBox('error', 'الرجاء إدخال اسم المستخدم وكلمة المرور.');
         return;
       }
 
       if (password.length < 4) {
-        showError('كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
+        showBox('error', 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
         return;
       }
 
@@ -261,15 +257,15 @@
           data.status === 'success';
 
         if (isSuccess) {
-          const acc = data.account_number || data.user?.account_number || '';
+          const acc = String(data.account_number || data.user?.account_number || '').trim();
           const msg = data.message || 'تم إنشاء الحساب بنجاح.';
-          showSuccess(msg, acc);
+          showBox('success', msg, acc);
           form.reset();
         } else {
-          showError(`خطأ (HTTP ${response.status}): ${data.message || 'تعذر إنشاء الحساب.'}`);
+          showBox('error', `خطأ (HTTP ${response.status}): ${data.message || 'تعذر إنشاء الحساب.'}`);
         }
       } catch (err) {
-        showError('تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
+        showBox('error', 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = 'إنشاء الحساب';
