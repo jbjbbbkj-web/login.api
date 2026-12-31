@@ -37,43 +37,48 @@ $password = $data['password'] ?? $data['pass'] ?? '';
 
 if ($username === '' || $password === '') {
     http_response_code(400);
-    echo json_encode(['status' => 'error', 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        'status' => 'error',
+        'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 if (strlen($password) < 4) {
     http_response_code(400);
-    echo json_encode(['status' => 'error', 'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        'status' => 'error',
+        'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-$safeSlug = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', $username));
-if ($safeSlug === '') {
-    $safeSlug = 'user_' . bin2hex(random_bytes(3));
-}
-$email = $safeSlug . '@app.local';
-
 try {
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS users (
-            id SERIAL PRIMARY KEY,
-            account_number VARCHAR(7) UNIQUE NOT NULL,
-            full_name VARCHAR(150) NOT NULL,
-            email VARCHAR(150) UNIQUE NOT NULL,
-            password_hash VARCHAR(255) NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
+    // اكتشاف اسم عمود اسم المستخدم الموجود فعلياً في جدول users
+    $colStmt = $pdo->query("
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users'
     ");
+    $columns = $colStmt->fetchAll(PDO::FETCH_COLUMN);
 
-    $check = $pdo->prepare("SELECT id FROM users WHERE LOWER(full_name) = LOWER(:username) OR LOWER(email) = LOWER(:email) LIMIT 1");
-    $check->execute([':username' => $username, ':email' => $email]);
+    $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
+    $passColumn = in_array('password_hash', $columns, true) ? 'password_hash' : 'password';
+
+    // التأكد من عدم تكرار اسم المستخدم
+    $check = $pdo->prepare("SELECT id FROM users WHERE LOWER({$nameColumn}) = LOWER(:username) LIMIT 1");
+    $check->execute([':username' => $username]);
 
     if ($check->fetch()) {
         http_response_code(409);
-        echo json_encode(['status' => 'error', 'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'], JSON_UNESCAPED_UNICODE);
+        echo json_encode([
+            'status' => 'error',
+            'message' => 'اسم المستخدم مسجل مسبقاً، اختر اسماً آخر.'
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
+    // توليد رقم حساب فريد من 7 أرقام
     do {
         $accountNumber = (string) random_int(1000000, 9999999);
         $checkAcc = $pdo->prepare("SELECT id FROM users WHERE account_number = :acc LIMIT 1");
@@ -83,15 +88,14 @@ try {
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
     $stmt = $pdo->prepare("
-        INSERT INTO users (account_number, full_name, email, password_hash)
-        VALUES (:account_number, :full_name, :email, :password_hash)
-        RETURNING id, account_number, full_name, created_at
+        INSERT INTO users (account_number, {$nameColumn}, {$passColumn})
+        VALUES (:account_number, :username, :password_hash)
+        RETURNING id, account_number, {$nameColumn} AS username
     ");
 
     $stmt->execute([
         ':account_number' => $accountNumber,
-        ':full_name'      => $username,
-        ':email'          => $email,
+        ':username'       => $username,
         ':password_hash'  => $passwordHash,
     ]);
 
@@ -102,7 +106,7 @@ try {
         'status'         => 'success',
         'message'        => 'تم إنشاء الحساب بنجاح.',
         'account_number' => $user['account_number'],
-        'username'       => $user['full_name'],
+        'username'       => $user['username'],
         'user'           => $user
     ], JSON_UNESCAPED_UNICODE);
 
