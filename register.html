@@ -107,13 +107,6 @@
       background: linear-gradient(135deg, #f59e0b, #c2410c);
     }
 
-    .btn-row-2 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-
     .btn-row-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -121,7 +114,7 @@
       margin-bottom: 8px;
     }
 
-    .btn-row-2 button, .btn-row-3 button {
+    .btn-row-3 button {
       margin-bottom: 0;
       padding: 9px 4px;
       font-size: 0.82rem;
@@ -643,7 +636,14 @@
     }
 
     window.tableAction = async function (action, accountNumber) {
-      const { ok, data } = await postApi({ action, account_number: accountNumber });
+      if (action === 'delete_user' && !confirm(`تأكيد حذف الحساب ${accountNumber}؟`)) {
+        return;
+      }
+      const { ok, data } = await postApi({
+        action,
+        account_number: accountNumber,
+        admin_password: currentAdminPassword,
+      });
       showAlert(usersResultBox, ok ? 'success' : 'error', data.message || 'تم');
       loadUsersList();
       loadAdminStats();
@@ -655,7 +655,10 @@
       triggerBtn.textContent = '...';
       adminResultBox.style.display = 'none';
       try {
-        const { ok, data } = await postApi(payload);
+        const { ok, data } = await postApi({
+          ...payload,
+          admin_password: currentAdminPassword,
+        });
         showAlert(adminResultBox, ok ? 'success' : 'error', data.message || 'تم');
         if (ok) loadAdminStats();
       } catch (_) {
@@ -756,7 +759,13 @@
     });
 
     document.getElementById('deleteBtn').addEventListener('click', (e) => {
-      sendAdminAction(e.currentTarget, { action: 'delete_user', account_number: getAdminAcc() });
+      const acc = getAdminAcc();
+      if (!acc) {
+        showAlert(adminResultBox, 'error', 'أدخل رقم الحساب أو اسم المستخدم');
+        return;
+      }
+      if (!confirm(`تأكيد حذف الحساب ${acc}؟`)) return;
+      sendAdminAction(e.currentTarget, { action: 'delete_user', account_number: acc });
     });
 
     document.getElementById('userSearchBtn').addEventListener('click', loadUsersList);
