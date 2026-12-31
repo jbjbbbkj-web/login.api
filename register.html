@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>انشاء حساب جديد دولة ماكس</title>
+  <title>تصميم دولة ماكس — إنشاء حساب ولوحة التحكم</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -16,6 +16,7 @@
       --teal: #14b8a6;
       --emerald: #10b981;
       --amber: #f59e0b;
+      --rose: #f43f5e;
       --shadow: 0 22px 50px rgba(0, 0, 0, 0.5);
     }
 
@@ -38,13 +39,14 @@
       color: var(--text);
     }
 
+    /* بطاقة إنشاء الحساب */
     .card {
       width: 100%;
-      max-width: 360px;
+      max-width: 370px;
       background: linear-gradient(180deg, rgba(23, 52, 64, 0.94), rgba(14, 33, 41, 0.97));
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 20px 18px 16px;
+      border-radius: 22px;
+      padding: 22px 18px 18px;
       box-shadow: var(--shadow);
       position: relative;
       overflow: hidden;
@@ -58,59 +60,109 @@
       background: linear-gradient(90deg, var(--teal), var(--emerald), var(--amber));
     }
 
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(20, 184, 166, 0.14);
+      border: 1px solid rgba(94, 234, 212, 0.28);
+      color: #99f6e4;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin: 0 auto 8px;
+    }
+
+    .card-header {
+      text-align: center;
+    }
+
     h1 {
       margin: 0 0 14px;
       text-align: center;
-      font-size: 1.15rem;
+      font-size: 1.18rem;
       font-weight: 800;
       color: #5eead4;
     }
 
     input {
       width: 100%;
-      padding: 10px 12px;
+      padding: 11px 13px;
       margin-bottom: 10px;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1px solid rgba(148, 210, 200, 0.24);
-      background: rgba(7, 19, 24, 0.76);
+      background: rgba(7, 19, 24, 0.78);
       color: #ffffff;
       font-size: 0.92rem;
       outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
 
     input:focus {
       border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.16);
+    }
+
+    .otp-input {
+      text-align: center;
+      letter-spacing: 0.45em;
+      font-size: 1.15rem;
+      font-weight: 800;
+      direction: ltr;
     }
 
     button[type="submit"], .action-btn {
       width: 100%;
       padding: 11px 12px;
       border: none;
-      border-radius: 11px;
+      border-radius: 12px;
       background: linear-gradient(135deg, #14b8a6, #059669);
       color: #ffffff;
       font-size: 0.95rem;
       font-weight: 800;
       cursor: pointer;
       margin-bottom: 8px;
+      transition: transform 0.15s, filter 0.15s;
+    }
+
+    button[type="submit"]:hover, .action-btn:hover {
+      filter: brightness(1.07);
+    }
+
+    button:active {
+      transform: scale(0.98);
     }
 
     button.withdraw-btn, button.ban-btn, button.delete-btn {
-      background: linear-gradient(135deg, #f43f5e, #b91c1c);
+      background: linear-gradient(135deg, var(--rose), #b91c1c);
     }
 
     button.unban-btn {
-      background: linear-gradient(135deg, #10b981, #047857);
+      background: linear-gradient(135deg, var(--emerald), #047857);
     }
 
     button.unbind-btn {
-      background: linear-gradient(135deg, #f59e0b, #c2410c);
+      background: linear-gradient(135deg, var(--amber), #c2410c);
+    }
+
+    .btn-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+
+    .btn-row-2 button {
+      margin-bottom: 0;
+      padding: 10px 6px;
+      font-size: 0.84rem;
     }
 
     .btn-row-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      gap: 7px;
       margin-bottom: 8px;
     }
 
@@ -120,8 +172,24 @@
       font-size: 0.82rem;
     }
 
+    .otp-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(7, 19, 24, 0.58);
+      border: 1px dashed rgba(94, 234, 212, 0.35);
+    }
+
+    .otp-label {
+      font-size: 0.82rem;
+      color: #fde68a;
+      font-weight: 700;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
     .card-footer {
-      margin-top: 8px;
+      margin-top: 10px;
       display: flex;
       justify-content: center;
     }
@@ -131,12 +199,13 @@
       color: #fde68a;
       border: 1px solid rgba(245, 158, 11, 0.38);
       border-radius: 999px;
-      padding: 4px 12px;
+      padding: 5px 14px;
       font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
     }
 
+    /* لوحة التحكم */
     .admin-shell {
       display: none;
       width: 100%;
@@ -154,8 +223,8 @@
     }
 
     .sidebar {
-      width: 220px;
-      background: rgba(7, 19, 24, 0.86);
+      width: 225px;
+      background: rgba(7, 19, 24, 0.88);
       border-left: 1px solid rgba(148, 210, 200, 0.16);
       padding: 18px 12px;
       display: flex;
@@ -187,7 +256,7 @@
     }
 
     .side-btn.active {
-      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      background: linear-gradient(135deg, var(--amber), #ea580c);
       border-color: transparent;
       color: #ffffff;
     }
@@ -196,14 +265,6 @@
       flex: 1;
       padding: 20px;
       overflow-x: auto;
-    }
-
-    .admin-section {
-      display: none;
-    }
-
-    .admin-section.active {
-      display: block;
     }
 
     .stats-grid {
@@ -246,7 +307,7 @@
 
     .search-row button {
       width: auto;
-      padding: 0 16px;
+      padding: 0 18px;
       margin-bottom: 0;
       white-space: nowrap;
     }
@@ -266,7 +327,7 @@
     }
 
     th, td {
-      padding: 10px 10px;
+      padding: 10px;
       border-bottom: 1px solid rgba(148, 210, 200, 0.12);
       text-align: right;
     }
@@ -278,7 +339,7 @@
     }
 
     .tbl-btn {
-      padding: 5px 8px;
+      padding: 5px 9px;
       border: none;
       border-radius: 7px;
       color: #ffffff;
@@ -289,28 +350,27 @@
     }
 
     .alert {
-      display: none;
       margin-top: 10px;
       padding: 10px 12px;
       border-radius: 10px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       text-align: center;
+      line-height: 1.6;
     }
 
     .alert.error {
-      display: block;
       background: rgba(239, 68, 68, 0.16);
       border: 1px solid rgba(239, 68, 68, 0.55);
       color: #fecaca;
     }
 
     .alert.success {
-      display: block;
       background: rgba(16, 185, 129, 0.16);
       border: 1px solid rgba(16, 185, 129, 0.55);
       color: #d1fae5;
     }
 
+    /* نافذة منبثقة */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -321,10 +381,6 @@
       justify-content: center;
       padding: 16px;
       z-index: 100;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
     }
 
     .modal-card {
@@ -343,7 +399,6 @@
       font-weight: 800;
       color: #6ee7b7;
       margin-bottom: 10px;
-      line-height: 1.5;
     }
 
     .popup-lines {
@@ -366,405 +421,47 @@
       line-height: 1.6;
     }
 
-    .modal-actions {
-      display: grid;
-      grid-template-columns: 1fr 1.2fr;
-      gap: 8px;
-    }
-
-    .btn-cancel {
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 210, 200, 0.25);
-      background: transparent;
-      color: #e2e8f0;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn-login-admin {
-      padding: 10px;
-      border-radius: 10px;
-      border: none;
-      background: linear-gradient(135deg, #f59e0b, #ea580c);
-      color: #ffffff;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
     @media (max-width: 760px) {
       .admin-shell.active { flex-direction: column; }
-      .sidebar { width: 100%; border-left: none; border-bottom: 1px solid rgba(148, 210, 200, 0.16); }
+      .sidebar {
+        width: 100%;
+        border-left: none;
+        border-bottom: 1px solid rgba(148, 210, 200, 0.16);
+      }
       .stats-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="card" id="registerCard">
-    <h1>انشاء حساب جديد دولة ماكس</h1>
+  <div class="card">
+    <div class="card-header">
+      <div class="brand-badge">دولة ماكس</div>
+      <h1>انشاء حساب جديد</h1>
+    </div>
 
-    <form id="registerForm" autocomplete="off">
-      <input type="text" id="username" placeholder="ادخل اسم المستخدم" required />
-      <input type="password" id="password" placeholder="ادخل كلمة المرور" minlength="4" required />
+    <form autocomplete="off">
+      <input type="text" placeholder="ادخل اسم المستخدم" />
+      <input type="password" placeholder="ادخل كلمة المرور" />
+      <input type="email" placeholder="ادخل بريدك الالكتروني" />
       <button type="submit">انشاء حساب جديد</button>
     </form>
 
+    <div class="otp-box">
+      <div class="otp-label">أدخل الرمز المكوّن من 6 أرقام المرسل إلى بريدك</div>
+      <input type="text" class="otp-input" placeholder="000000" maxlength="6" />
+      <div class="btn-row-2">
+        <button type="button" class="action-btn">تأكيد الرمز</button>
+        <button type="button" class="action-btn unbind-btn">إعادة ارسال الرمز</button>
+      </div>
+    </div>
+
+    <div class="alert success">
+      تم ارسال رمز مكون من ستة ارقام الى بريدك الالكتروني، يرجى ادخاله لتاكيد انشاء الحساب
+    </div>
+
     <div class="card-footer">
-      <button type="button" class="mini-admin-btn" id="openAdminModalBtn">لوحة التحكم</button>
-    </div>
-
-    <div id="resultBox" class="alert" role="alert"></div>
-  </div>
-
-  <div class="admin-shell" id="adminShell">
-    <aside class="sidebar">
-      <div>
-        <div class="sidebar-title">لوحة التحكم</div>
-        <button type="button" class="side-btn active" data-section="home">الواجهة الرئيسية</button>
-        <button type="button" class="side-btn" data-section="users">عرض المستخدمين</button>
-      </div>
-      <div>
-        <button type="button" class="side-btn" id="logoutAdminBtn" style="margin-bottom:0;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.5);">خروج</button>
-      </div>
-    </aside>
-
-    <main class="admin-content">
-      <section id="sectionHome" class="admin-section active">
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="stat-label">اجمالي المستخدمين النشطين</div>
-            <div class="stat-value" id="statActiveUsers">0</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">اجمالي الرصيد</div>
-            <div class="stat-value" id="statTotalBalance">0</div>
-          </div>
-        </div>
-
-        <input type="text" id="adminAccount" placeholder="رقم الحساب أو اسم المستخدم" />
-        <input type="number" id="adminAmount" step="0.01" min="0.01" placeholder="المبلغ (للشحن أو السحب)" />
-        <input type="text" id="adminNote" placeholder="ملاحظة" />
-
-        <div class="btn-row-3">
-          <button type="button" class="action-btn" id="depositBtn">شحن</button>
-          <button type="button" class="action-btn withdraw-btn" id="withdrawBtn">سحب</button>
-          <button type="button" class="action-btn unbind-btn" id="unbindBtn">فك ارتباط الجهاز</button>
-        </div>
-
-        <div class="btn-row-3">
-          <button type="button" class="action-btn ban-btn" id="banBtn">حظر</button>
-          <button type="button" class="action-btn unban-btn" id="unbanBtn">فك حظر</button>
-          <button type="button" class="action-btn delete-btn" id="deleteBtn">حذف</button>
-        </div>
-
-        <div id="adminResultBox" class="alert" role="alert"></div>
-      </section>
-
-      <section id="sectionUsers" class="admin-section">
-        <h1 style="text-align:right;margin-bottom:12px;">المستخدمين</h1>
-
-        <div class="search-row">
-          <input type="text" id="userSearchInput" placeholder="بحث مستخدم (اسم المستخدم أو رقم الحساب)" />
-          <button type="button" class="action-btn" id="userSearchBtn">بحث</button>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>اسم المستخدم</th>
-                <th>رقم الحساب</th>
-                <th>كلمة المرور</th>
-                <th>الحالة</th>
-                <th>الرصيد</th>
-                <th>الاجراءات</th>
-              </tr>
-            </thead>
-            <tbody id="usersTableBody">
-              <tr><td colspan="6" style="text-align:center;">جاري التحميل...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div id="usersResultBox" class="alert" role="alert"></div>
-      </section>
-    </main>
-  </div>
-
-  <div class="modal-backdrop" id="successPopup" aria-hidden="true">
-    <div class="modal-card">
-      <div class="popup-title">تهانينا تم انشاء حسابك بنجاح</div>
-      <div class="popup-lines" id="popupLines"></div>
-      <div class="popup-footer">
-        تم رصيدك الابتدائي 5 مليار جنيه<br />
-        شكرا لثقتكم بنا
-      </div>
-      <button type="button" class="action-btn" id="closePopupBtn" style="margin-bottom:0;">موافق</button>
+      <button type="button" class="mini-admin-btn">لوحة التحكم</button>
     </div>
   </div>
-
-  <div class="modal-backdrop" id="adminModal" aria-hidden="true">
-    <div class="modal-card">
-      <h1 style="margin-bottom:10px;">لوحة التحكم</h1>
-      <input type="password" id="adminPasswordInput" placeholder="كلمة المرور" />
-      <div id="modalAlertBox" class="alert" role="alert"></div>
-      <div class="modal-actions">
-        <button type="button" class="btn-cancel" id="closeAdminModalBtn">إلغاء</button>
-        <button type="button" class="btn-login-admin" id="submitAdminLoginBtn">دخول</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const registerCard = document.getElementById('registerCard');
-    const adminShell = document.getElementById('adminShell');
-    const registerForm = document.getElementById('registerForm');
-    const resultBox = document.getElementById('resultBox');
-    const adminResultBox = document.getElementById('adminResultBox');
-    const usersResultBox = document.getElementById('usersResultBox');
-    const adminModal = document.getElementById('adminModal');
-    const modalAlertBox = document.getElementById('modalAlertBox');
-    const successPopup = document.getElementById('successPopup');
-    const popupLines = document.getElementById('popupLines');
-    const usersTableBody = document.getElementById('usersTableBody');
-
-    const sideBtns = document.querySelectorAll('.side-btn[data-section]');
-    const sections = {
-      home: document.getElementById('sectionHome'),
-      users: document.getElementById('sectionUsers'),
-    };
-
-    sideBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sec = btn.dataset.section;
-        sideBtns.forEach((b) => b.classList.toggle('active', b === btn));
-        Object.entries(sections).forEach(([k, el]) => {
-          el.classList.toggle('active', k === sec);
-        });
-        if (sec === 'home') loadAdminStats();
-        if (sec === 'users') loadUsersList();
-      });
-    });
-
-    function showAlert(targetBox, type, message) {
-      targetBox.className = `alert ${type}`;
-      targetBox.style.display = 'block';
-      targetBox.textContent = message;
-    }
-
-    function openSuccessPopup(username, accountNumber, password) {
-      popupLines.innerHTML = `
-        <div>دولة ماكس</div>
-        <div>اسم المستخدم: ${username}</div>
-        <div>رقم الحساب: ${accountNumber}</div>
-        <div>كلمة المرور: ${password}</div>
-      `;
-      successPopup.classList.add('open');
-    }
-
-    document.getElementById('closePopupBtn').addEventListener('click', () => {
-      successPopup.classList.remove('open');
-    });
-
-    async function postApi(payload) {
-      const response = await fetch('/register.php', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const rawText = await response.text();
-      let data = {};
-      try {
-        data = JSON.parse(rawText);
-      } catch (_) {
-        data = { status: 'error', message: rawText || 'خطأ' };
-      }
-      return { ok: (response.status >= 200 && response.status < 300) || data.status === 'success', data };
-    }
-
-    async function loadAdminStats() {
-      const { ok, data } = await postApi({ action: 'admin_stats' });
-      if (ok) {
-        document.getElementById('statActiveUsers').textContent = Number(data.active_users || 0).toLocaleString('en-US');
-        document.getElementById('statTotalBalance').textContent = Number(data.total_balance || 0).toLocaleString('en-US');
-      }
-    }
-
-    async function loadUsersList() {
-      const search = document.getElementById('userSearchInput').value.trim();
-      const { ok, data } = await postApi({
-        action: 'list_users',
-        search,
-      });
-
-      if (!ok) {
-        usersTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#fecaca;">${data.message || 'خطأ'}</td></tr>`;
-        return;
-      }
-
-      const users = Array.isArray(data.users) ? data.users : [];
-      if (!users.length) {
-        usersTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">لا توجد حسابات</td></tr>`;
-        return;
-      }
-
-      usersTableBody.innerHTML = users.map((u) => {
-        const st = String(u.status || 'active');
-        const isBanned = st === 'banned' || st === 'blocked';
-        const acc = String(u.account_number || '');
-        const bal = Number(u.balance || 0).toLocaleString('en-US');
-        const pass = String(u.plain_password || 'غير محفوظ');
-        return `
-          <tr>
-            <td>${u.username || ''}</td>
-            <td style="direction:ltr;text-align:right;">${acc}</td>
-            <td style="direction:ltr;text-align:right;">${pass}</td>
-            <td>${isBanned ? 'محظور' : 'نشط'}</td>
-            <td style="direction:ltr;text-align:right;">${bal}</td>
-            <td>
-              <button type="button" class="tbl-btn delete-btn" onclick="tableAction('delete_user', '${acc}')">حذف</button>
-              <button type="button" class="tbl-btn unbind-btn" onclick="tableAction('ban', '${acc}')">حظر</button>
-              <button type="button" class="tbl-btn unban-btn" onclick="tableAction('unban', '${acc}')">فك حظر</button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    window.tableAction = async function (action, accountNumber) {
-      if (action === 'delete_user' && !confirm(`تأكيد حذف الحساب ${accountNumber}؟`)) {
-        return;
-      }
-      const { ok, data } = await postApi({
-        action,
-        account_number: accountNumber,
-      });
-      showAlert(usersResultBox, ok ? 'success' : 'error', data.message || 'تم');
-      loadUsersList();
-      loadAdminStats();
-    };
-
-    async function sendAdminAction(triggerBtn, payload) {
-      const orig = triggerBtn.textContent;
-      triggerBtn.disabled = true;
-      triggerBtn.textContent = '...';
-      adminResultBox.style.display = 'none';
-      try {
-        const { ok, data } = await postApi(payload);
-        showAlert(adminResultBox, ok ? 'success' : 'error', data.message || 'تم');
-        if (ok) loadAdminStats();
-      } catch (_) {
-        showAlert(adminResultBox, 'error', 'تعذر الاتصال');
-      } finally {
-        triggerBtn.disabled = false;
-        triggerBtn.textContent = orig;
-      }
-    }
-
-    document.getElementById('openAdminModalBtn').addEventListener('click', () => {
-      modalAlertBox.style.display = 'none';
-      document.getElementById('adminPasswordInput').value = '';
-      adminModal.classList.add('open');
-      document.getElementById('adminPasswordInput').focus();
-    });
-
-    document.getElementById('closeAdminModalBtn').addEventListener('click', () => {
-      adminModal.classList.remove('open');
-    });
-
-    document.getElementById('submitAdminLoginBtn').addEventListener('click', async () => {
-      const pass = document.getElementById('adminPasswordInput').value.trim();
-      const { ok, data } = await postApi({ action: 'admin_login', password: pass });
-      if (ok) {
-        adminModal.classList.remove('open');
-        registerCard.style.display = 'none';
-        adminShell.classList.add('active');
-        adminResultBox.style.display = 'none';
-        loadAdminStats();
-      } else {
-        showAlert(modalAlertBox, 'error', data.message || 'كلمة المرور غير صحيحة');
-      }
-    });
-
-    document.getElementById('logoutAdminBtn').addEventListener('click', async () => {
-      await postApi({ action: 'admin_logout' });
-      adminShell.classList.remove('active');
-      registerCard.style.display = 'block';
-      resultBox.style.display = 'none';
-    });
-
-    registerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = registerForm.querySelector('button[type="submit"]');
-      const username = document.getElementById('username').value.trim();
-      const password = document.getElementById('password').value;
-      const orig = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '...';
-      resultBox.style.display = 'none';
-      try {
-        const { ok, data } = await postApi({ action: 'register', username, password });
-        if (ok) {
-          openSuccessPopup(String(data.username || username), String(data.account_number || ''), password);
-          registerForm.reset();
-        } else {
-          showAlert(resultBox, 'error', data.message || 'خطأ');
-        }
-      } catch (_) {
-        showAlert(resultBox, 'error', 'تعذر الاتصال');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = orig;
-      }
-    });
-
-    const getAdminAcc = () => document.getElementById('adminAccount').value.trim();
-
-    document.getElementById('depositBtn').addEventListener('click', (e) => {
-      sendAdminAction(e.currentTarget, {
-        action: 'deposit',
-        account_number: getAdminAcc(),
-        amount: document.getElementById('adminAmount').value,
-        note: document.getElementById('adminNote').value.trim(),
-      });
-    });
-
-    document.getElementById('withdrawBtn').addEventListener('click', (e) => {
-      sendAdminAction(e.currentTarget, {
-        action: 'withdraw',
-        account_number: getAdminAcc(),
-        amount: document.getElementById('adminAmount').value,
-        note: document.getElementById('adminNote').value.trim(),
-      });
-    });
-
-    document.getElementById('unbindBtn').addEventListener('click', (e) => {
-      sendAdminAction(e.currentTarget, { action: 'unbind_device', account_number: getAdminAcc() });
-    });
-
-    document.getElementById('banBtn').addEventListener('click', (e) => {
-      sendAdminAction(e.currentTarget, { action: 'ban', account_number: getAdminAcc() });
-    });
-
-    document.getElementById('unbanBtn').addEventListener('click', (e) => {
-      sendAdminAction(e.currentTarget, { action: 'unban', account_number: getAdminAcc() });
-    });
-
-    document.getElementById('deleteBtn').addEventListener('click', (e) => {
-      const acc = getAdminAcc();
-      if (!acc) {
-        showAlert(adminResultBox, 'error', 'أدخل رقم الحساب أو اسم المستخدم');
-        return;
-      }
-      if (!confirm(`تأكيد حذف الحساب ${acc}؟`)) return;
-      sendAdminAction(e.currentTarget, { action: 'delete_user', account_number: acc });
-    });
-
-    document.getElementById('userSearchBtn').addEventListener('click', loadUsersList);
-    document.getElementById('userSearchInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') loadUsersList();
-    });
-  </script>
 </body>
 </html>
