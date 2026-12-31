@@ -516,9 +516,6 @@
   </div>
 
   <script>
-    const ADMIN_PASSWORD_HASH_CHECK = 'Meka#Pro@2026!Admin';
-    let currentAdminPassword = '';
-
     const registerCard = document.getElementById('registerCard');
     const adminShell = document.getElementById('adminShell');
     const registerForm = document.getElementById('registerForm');
@@ -572,6 +569,7 @@
     async function postApi(payload) {
       const response = await fetch('/register.php', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
@@ -586,7 +584,7 @@
     }
 
     async function loadAdminStats() {
-      const { ok, data } = await postApi({ action: 'admin_stats', admin_password: currentAdminPassword });
+      const { ok, data } = await postApi({ action: 'admin_stats' });
       if (ok) {
         document.getElementById('statActiveUsers').textContent = Number(data.active_users || 0).toLocaleString('en-US');
         document.getElementById('statTotalBalance').textContent = Number(data.total_balance || 0).toLocaleString('en-US');
@@ -597,7 +595,6 @@
       const search = document.getElementById('userSearchInput').value.trim();
       const { ok, data } = await postApi({
         action: 'list_users',
-        admin_password: currentAdminPassword,
         search,
       });
 
@@ -642,7 +639,6 @@
       const { ok, data } = await postApi({
         action,
         account_number: accountNumber,
-        admin_password: currentAdminPassword,
       });
       showAlert(usersResultBox, ok ? 'success' : 'error', data.message || 'تم');
       loadUsersList();
@@ -655,10 +651,7 @@
       triggerBtn.textContent = '...';
       adminResultBox.style.display = 'none';
       try {
-        const { ok, data } = await postApi({
-          ...payload,
-          admin_password: currentAdminPassword,
-        });
+        const { ok, data } = await postApi(payload);
         showAlert(adminResultBox, ok ? 'success' : 'error', data.message || 'تم');
         if (ok) loadAdminStats();
       } catch (_) {
@@ -680,22 +673,22 @@
       adminModal.classList.remove('open');
     });
 
-    document.getElementById('submitAdminLoginBtn').addEventListener('click', () => {
-      const pass = document.getElementById('adminPasswordInput').value;
-      if (pass === ADMIN_PASSWORD_HASH_CHECK) {
-        currentAdminPassword = pass;
+    document.getElementById('submitAdminLoginBtn').addEventListener('click', async () => {
+      const pass = document.getElementById('adminPasswordInput').value.trim();
+      const { ok, data } = await postApi({ action: 'admin_login', password: pass });
+      if (ok) {
         adminModal.classList.remove('open');
         registerCard.style.display = 'none';
         adminShell.classList.add('active');
         adminResultBox.style.display = 'none';
         loadAdminStats();
       } else {
-        showAlert(modalAlertBox, 'error', 'كلمة المرور غير صحيحة');
+        showAlert(modalAlertBox, 'error', data.message || 'كلمة المرور غير صحيحة');
       }
     });
 
-    document.getElementById('logoutAdminBtn').addEventListener('click', () => {
-      currentAdminPassword = '';
+    document.getElementById('logoutAdminBtn').addEventListener('click', async () => {
+      await postApi({ action: 'admin_logout' });
       adminShell.classList.remove('active');
       registerCard.style.display = 'block';
       resultBox.style.display = 'none';
