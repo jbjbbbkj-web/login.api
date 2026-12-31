@@ -20,11 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 // ==================== إعدادات قاعدة البيانات (Render PostgreSQL) ====================
-$host   = getenv('DB_HOST') ?: "dpg-dcqvceg8v5cc73ahjfeg-a";
-$port   = getenv('DB_PORT') ?: "5432";
-$dbname = getenv('DB_NAME') ?: "maxpro_g8b4";
-$dbuser = getenv('DB_USER') ?: "maxpro_g8b4_user";
-$dbpass = getenv('DB_PASS') ?: "ummP8XFFU2rDq2dI6GKg8wasssHJSAGv";
+$host    = getenv('DB_HOST') ?: "dpg-dcqvceg8v5cc73ahjfeg-a";
+$port    = getenv('DB_PORT') ?: "5432";
+$dbname  = getenv('DB_NAME') ?: "maxpro_g8b4";
+$dbuser  = getenv('DB_USER') ?: "maxpro_g8b4_user";
+$dbpass  = getenv('DB_PASS') ?: "ummP8XFFU2rDq2dI6GKg8wasssHJSAGv";
 $sslmode = getenv('DB_SSLMODE') ?: "require";
 
 // ==================== الاتصال بقاعدة البيانات عبر PDO ====================
@@ -40,6 +40,42 @@ try {
     echo json_encode([
         "success" => false,
         "message" => "خطأ في الاتصال بقاعدة البيانات",
+        "debug"   => $e->getMessage()
+    ], JSON_UNESCAPED_UNICODE);
+    exit();
+}
+
+// ==================== إنشاء الجداول تلقائياً إذا لم تكن موجودة ====================
+function ensureSchema(PDO $pdo): void {
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS app_settings (
+            id SERIAL PRIMARY KEY,
+            disabled_version VARCHAR(50)
+        )
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            account_number VARCHAR(50) NOT NULL UNIQUE,
+            full_name VARCHAR(150),
+            username VARCHAR(100),
+            balance NUMERIC(15, 2) DEFAULT 0.00,
+            status VARCHAR(50) DEFAULT 'active',
+            device_id VARCHAR(100),
+            password VARCHAR(255) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+try {
+    ensureSchema($pdo);
+} catch (PDOException $e) {
+    http_response_code(500);
+    echo json_encode([
+        "success" => false,
+        "message" => "تعذر إنشاء جداول قاعدة البيانات تلقائياً",
         "debug"   => $e->getMessage()
     ], JSON_UNESCAPED_UNICODE);
     exit();
