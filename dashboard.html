@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم Meka Pro</title>
+  <style>
+    :root {
+      --bg-dark: #120407;
+      --panel: #21080d;
+      --panel-2: #2d0b12;
+      --crimson: #b91c36;
+      --crimson-bright: #ff2a4b;
+      --emerald: #16a34a;
+      --amber: #ea580c;
+      --cobalt: #2563eb;
+      --gold: #eab308;
+      --violet: #9333ea;
+      --text: #fff5f6;
+      --muted: #e0aeb6;
+      --line: rgba(255, 42, 75, 0.30);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(255, 42, 75, 0.24), transparent 45%),
+        radial-gradient(circle at 85% 10%, rgba(234, 88, 12, 0.14), transparent 40%),
+        var(--bg-dark);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #690b1b 0%, var(--crimson) 55%, #3b0610 100%);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(185, 28, 54, 0.28);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: 0.2px;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #ffd6dd;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .badge.on {
+      background: rgba(22, 163, 74, 0.35);
+      border-color: #4ade80;
+      color: #dcfce7;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 15px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      height: 3px;
+      background: var(--accent, var(--crimson-bright));
+    }
+
+    .stat .label {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stat .value {
+      margin-top: 6px;
+      font-size: 24px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+      align-content: start;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 15px;
+      color: #ffb8c3;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--crimson-bright);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      flex: 1;
+      min-width: 105px;
+      padding: 11px 12px;
+      border: 0;
+      border-radius: 11px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-green { background: var(--emerald); }
+    .btn-orange { background: var(--amber); }
+    .btn-red { background: var(--crimson-bright); }
+    .btn-blue { background: var(--cobalt); }
+    .btn-gold { background: #ca8a04; }
+    .btn-violet { background: var(--violet); }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th {
+      color: #ff99a8;
+    }
+
+    .status-active { color: #4ade80; font-weight: 700; }
+    .status-banned { color: #f87171; font-weight: 700; }
+
+    .toast {
+      position: fixed;
+      inset-inline: 16px;
+      bottom: 16px;
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      text-align: center;
+      display: none;
+      z-index: 100;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast.ok {
+      display: block;
+      background: #14532d;
+      border: 1px solid #4ade80;
+      color: #dcfce7;
+    }
+
+    .toast.err {
+      display: block;
+      background: #7f1d1d;
+      border: 1px solid #f87171;
+      color: #fee2e2;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>لوحة تحكم Meka Pro</h1>
+        <p>إدارة الحسابات والأرصدة والوضع المجاني والأجهزة</p>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge" id="freeModeBadge">الوضع المجاني: غير معروف</span>
+        <button class="btn-violet" style="flex:0 0 auto;" onclick="refreshPanel()">تحديث</button>
+      </div>
+    </header>
+
+    <section class="stats">
+      <div class="stat" style="--accent: var(--crimson-bright);">
+        <div class="label">إجمالي المستخدمين</div>
+        <div class="value" id="totalUsers">0</div>
+      </div>
+      <div class="stat" style="--accent: var(--amber);">
+        <div class="label">الحسابات المحظورة</div>
+        <div class="value" id="bannedUsers">0</div>
+      </div>
+      <div class="stat" style="--accent: var(--emerald);">
+        <div class="label">مجموع الأرصدة</div>
+        <div class="value" id="totalBalance">0</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2><span class="dot" style="background: var(--emerald);"></span>شحن / سحب رصيد</h2>
+        <input type="text" id="balanceAccount" placeholder="رقم الحساب (7 أرقام)" />
+        <input type="number" id="balanceAmount" placeholder="المبلغ" step="any" min="0" />
+        <div class="row">
+          <button class="btn-green" onclick="submitBalance('deposit')">شحن رصيد</button>
+          <button class="btn-orange" onclick="submitBalance('withdraw')">سحب رصيد</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot" style="background: var(--crimson-bright);"></span>حظر / فك حظر / فك ارتباط الجهاز</h2>
+        <input type="text" id="userAccount" placeholder="رقم الحساب (7 أرقام)" />
+        <div class="row">
+          <button class="btn-red" onclick="submitUserAction('ban')">حظر مستخدم</button>
+          <button class="btn-green" onclick="submitUserAction('unban')">فك حظر مستخدم</button>
+          <button class="btn-blue" onclick="submitUserAction('unbind_device')">فك ارتباط الجهاز</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot" style="background: var(--gold);"></span>الوضع المجاني وبحث حساب</h2>
+        <div class="row">
+          <button class="btn-green" onclick="toggleFreeMode(1)">تفعيل الوضع المجاني</button>
+          <button class="btn-red" onclick="toggleFreeMode(0)">إلغاء الوضع المجاني</button>
+        </div>
+        <div class="row" style="margin-top: 4px;">
+          <input type="text" id="searchQuery" placeholder="بحث برقم الحساب أو الاسم" style="flex: 2;" />
+          <button class="btn-gold" onclick="searchAccount()">بحث حساب</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot" style="background: var(--cobalt);"></span>سجل المستخدمين</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>رقم الحساب</th>
+              <th>اسم المستخدم</th>
+              <th>الرصيد</th>
+              <th>الحالة</th>
+              <th>الجهاز</th>
+              <th>إجراءات سريعة</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr>
+              <td colspan="6" style="text-align:center;color:var(--muted);">بانتظار الاتصال بالخادم...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // غيّر هذا المسار إذا كانت ملفات الـ API في مسار مختلف على Render
+    const API_ENDPOINT = 'dashboard.php';
+
+    function notify(message, isSuccess = true) {
+      const el = document.getElementById('toast');
+      el.textContent = message || (isSuccess ? 'تمت العملية بنجاح' : 'تعذر تنفيذ العملية');
+      el.className = 'toast ' + (isSuccess ? 'ok' : 'err');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.className = 'toast';
+      }, 3500);
+    }
+
+    function normalizeAccount(value) {
+      return String(value || '').replace(/\s+/g, '').trim();
+    }
+
+    async function callApi(action, extra = {}) {
+      const params = new URLSearchParams({ ajax: '1', action, ...extra });
+      const res = await fetch(API_ENDPOINT, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: params
+      });
+      return res.json();
+    }
+
+    function renderFreeMode(mode) {
+      const enabled = Number(mode) === 1;
+      const badge = document.getElementById('freeModeBadge');
+      badge.textContent = enabled ? 'الوضع المجاني: مفعّل' : 'الوضع المجاني: معطّل';
+      badge.className = enabled ? 'badge on' : 'badge';
+    }
+
+    function renderUsers(users) {
+      const tbody = document.getElementById('usersTableBody');
+      if (!Array.isArray(users) || users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">لا توجد حسابات مطابقة</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = users.map((u) => {
+        const acc = normalizeAccount(u.account_number);
+        const banned = ['banned', 'blocked'].includes(String(u.status || '').toLowerCase());
+        const deviceText = u.device_id ? 'مرتبط' : 'غير مرتبط';
+        return `
+          <tr>
+            <td>${acc}</td>
+            <td>${u.username || u.full_name || '-'}</td>
+            <td>${Number(u.balance || 0).toLocaleString()}</td>
+            <td class="${banned ? 'status-banned' : 'status-active'}">${banned ? 'محظور' : 'نشط'}</td>
+            <td>${deviceText}</td>
+            <td>
+              <div class="row" style="gap:5px;">
+                <button class="btn-red" style="padding:6px 8px;min-width:auto;" onclick="quickAction('ban','${acc}')">حظر</button>
+                <button class="btn-green" style="padding:6px 8px;min-width:auto;" onclick="quickAction('unban','${acc}')">فك</button>
+                <button class="btn-blue" style="padding:6px 8px;min-width:auto;" onclick="quickAction('unbind_device','${acc}')">فك جهاز</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function refreshPanel(query = '') {
+      try {
+        const data = await callApi('stats', { q: query });
+        if (!data || data.success === false) {
+          notify(data?.message || 'تعذر تحميل البيانات', false);
+          return;
+        }
+        const summary = data.summary || {};
+        document.getElementById('totalUsers').textContent = Number(summary.total_users || 0).toLocaleString();
+        document.getElementById('bannedUsers').textContent = Number(summary.banned_users || 0).toLocaleString();
+        document.getElementById('totalBalance').textContent = Number(summary.total_balance || 0).toLocaleString();
+        renderFreeMode(data.free_mode);
+        renderUsers(data.users || []);
+      } catch (err) {
+        notify('تعذر الاتصال بالخادم', false);
+      }
+    }
+
+    async function submitBalance(action) {
+      const account_number = normalizeAccount(document.getElementById('balanceAccount').value);
+      const amount = String(document.getElementById('balanceAmount').value || '').trim();
+      if (!account_number || !amount || Number(amount) <= 0) {
+        notify('رقم الحساب أو المبلغ غير صحيح', false);
+        return;
+      }
+      try {
+        const data = await callApi(action, { account_number, amount });
+        notify(data.message, Boolean(data.success));
+        if (data.success) refreshPanel(document.getElementById('searchQuery').value.trim());
+      } catch (err) {
+        notify('حدث خطأ أثناء تحديث الرصيد', false);
+      }
+    }
+
+    async function submitUserAction(action) {
+      const account_number = normalizeAccount(document.getElementById('userAccount').value);
+      if (!account_number) {
+        notify('رقم الحساب مفقود', false);
+        return;
+      }
+      await quickAction(action, account_number);
+    }
+
+    async function quickAction(action, account_number) {
+      try {
+        const data = await callApi(action, { account_number });
+        notify(data.message, Boolean(data.success));
+        if (data.success) refreshPanel(document.getElementById('searchQuery').value.trim());
+      } catch (err) {
+        notify('تعذر تنفيذ الإجراء', false);
+      }
+    }
+
+    async function toggleFreeMode(free_mode) {
+      try {
+        const data = await callApi('free_mode', { free_mode: String(free_mode) });
+        notify(data.message || (free_mode === 1 ? 'تم التفعيل بنجاح' : 'تم الإلغاء بنجاح'), Boolean(data.success));
+        if (data.success) refreshPanel(document.getElementById('searchQuery').value.trim());
+      } catch (err) {
+        notify('تعذر تحديث الوضع المجاني', false);
+      }
+    }
+
+    async function searchAccount() {
+      const q = document.getElementById('searchQuery').value.trim();
+      if (!q) {
+        refreshPanel('');
+        return;
+      }
+      try {
+        const data = await callApi('search', { q });
+        if (!data || data.success === false) {
+          notify(data?.message || 'لا توجد نتائج', false);
+          return;
+        }
+        renderUsers(data.users || []);
+        notify(data.message || 'تم البحث', true);
+      } catch (err) {
+        notify('تعذر تنفيذ البحث', false);
+      }
+    }
+
+    refreshPanel();
+  </script>
+</body>
+</html>
