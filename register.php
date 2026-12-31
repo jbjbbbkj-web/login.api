@@ -4,6 +4,8 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
+session_start();
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -132,14 +134,19 @@ function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameCo
     return $row ?: null;
 }
 
-function requireAdminPassword(array $data): void
+function requireAdminAuth(array $data): void
 {
-    $pass = (string)($data['admin_password'] ?? '');
-    if ($pass === '' || !hash_equals(ADMIN_PANEL_PASSWORD, $pass)) {
-        http_response_code(401);
-        echo json_encode(['status' => 'error', 'success' => false, 'message' => 'كلمة مرور لوحة التحكم غير صحيحة.'], JSON_UNESCAPED_UNICODE);
-        exit;
+    if (!empty($_SESSION['meka_admin_auth']) && $_SESSION['meka_admin_auth'] === true) {
+        return;
     }
+    $pass = trim((string)($data['admin_password'] ?? ''));
+    if ($pass !== '' && hash_equals(ADMIN_PANEL_PASSWORD, $pass)) {
+        $_SESSION['meka_admin_auth'] = true;
+        return;
+    }
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'success' => false, 'message' => 'كلمة مرور لوحة التحكم غير صحيحة.'], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 $rawInput = file_get_contents('php://input');
@@ -150,6 +157,8 @@ if (!is_array($data)) {
 
 $allowedActions = [
     'register',
+    'admin_login',
+    'admin_logout',
     'admin_stats',
     'list_users',
     'delete_user',
@@ -174,8 +183,26 @@ try {
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
     $deviceCols = detectDeviceColumns($columns);
 
+    if ($action === 'admin_login') {
+        $pass = trim((string)($data['password'] ?? $data['admin_password'] ?? ''));
+        if ($pass === '' || !hash_equals(ADMIN_PANEL_PASSWORD, $pass)) {
+            http_response_code(401);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'كلمة مرور لوحة التحكم غير صحيحة.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $_SESSION['meka_admin_auth'] = true;
+        echo json_encode(['status' => 'success', 'success' => true, 'message' => 'تم تسجيل الدخول.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($action === 'admin_logout') {
+        unset($_SESSION['meka_admin_auth']);
+        echo json_encode(['status' => 'success', 'success' => true], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if ($action === 'admin_stats') {
-        requireAdminPassword($data);
+        requireAdminAuth($data);
         $hasStatus = in_array('status', $columns, true);
 
         $activeCountSql = $hasStatus
@@ -201,7 +228,7 @@ try {
     }
 
     if ($action === 'list_users') {
-        requireAdminPassword($data);
+        requireAdminAuth($data);
         $search = trim((string)($data['search'] ?? ''));
 
         $selectCols = ['id', 'account_number', "{$nameColumn} AS username"];
@@ -256,7 +283,7 @@ try {
     }
 
     if ($action === 'delete_user') {
-        requireAdminPassword($data);
+        requireAdminAuth($data);
         $query = trim((string)($data['account_number'] ?? $data['query'] ?? $data['username'] ?? ''));
         if ($query === '') {
             http_response_code(400);
@@ -272,6 +299,11 @@ try {
         }
 
         $pdo->beginTransaction();
+
+        if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
+            $delTx = $pdo->prepare("DELETE FROM transactions WHERE account_number = :acc");
+            $delTx->execute([':acc' => $user['account_number']]);
+        }
 
         foreach (['user_devices', 'devices'] as $tbl) {
             $exists = $pdo->prepare("SELECT to_regclass(:t)");
@@ -323,6 +355,7 @@ try {
     }
 
     if ($action === 'update_welcome_message') {
+        requireAdminAuth($data);
         ensureWelcomeMessageTable($pdo);
         $title = trim((string)($data['title'] ?? 'أهلاً بك'));
         $message = trim((string)($data['message'] ?? ''));
@@ -394,6 +427,7 @@ try {
     }
 
     if ($action === 'search') {
+        requireAdminAuth($data);
         $query = trim((string)($data['query'] ?? $data['account_number'] ?? $data['username'] ?? ''));
         if ($query === '') {
             http_response_code(400);
@@ -433,6 +467,7 @@ try {
     }
 
     if ($action === 'ban' || $action === 'unban') {
+        requireAdminAuth($data);
         if (!in_array('status', $columns, true)) {
             http_response_code(400);
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'عمود status غير موجود في جدول users.'], JSON_UNESCAPED_UNICODE);
@@ -471,6 +506,7 @@ try {
     }
 
     if ($action === 'unbind_device') {
+        requireAdminAuth($data);
         $query = trim((string)($data['account_number'] ?? $data['query'] ?? $data['username'] ?? ''));
         if ($query === '') {
             http_response_code(400);
@@ -521,6 +557,7 @@ try {
     }
 
     if ($action === 'deposit' || $action === 'withdraw') {
+        requireAdminAuth($data);
         $accountNumber = trim((string)($data['account_number'] ?? ''));
         $amountRaw = $data['amount'] ?? null;
         $note = trim((string)($data['note'] ?? ''));
