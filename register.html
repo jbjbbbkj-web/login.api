@@ -14,8 +14,10 @@
       margin: 0;
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 16px;
       padding: 20px;
       background: radial-gradient(circle at top, #132238 0%, #09111d 100%);
       color: #f1f5f9;
@@ -27,8 +29,53 @@
       background: rgba(19, 34, 56, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.18);
       border-radius: 18px;
-      padding: 26px 22px;
+      padding: 24px 22px;
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .welcome-card h2 {
+      margin: 0 0 12px;
+      font-size: 1.15rem;
+      color: #38bdf8;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 85px;
+      resize: vertical;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 0.98rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus {
+      border-color: #38bdf8;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      font-size: 0.92rem;
+    }
+
+    .switch-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: #10b981;
+      cursor: pointer;
     }
 
     h1 {
@@ -199,6 +246,24 @@
   </style>
 </head>
 <body>
+  <!-- إدارة الرسالة الترحيبية فوق البطاقة -->
+  <div class="card welcome-card">
+    <h2>الرسالة الترحيبية</h2>
+    <label for="welcomeTitle">عنوان الرسالة</label>
+    <input type="text" id="welcomeTitle" placeholder="مثال: أهلاً بك" />
+
+    <label for="welcomeBody">نص الرسالة</label>
+    <textarea id="welcomeBody" placeholder="اكتب نص الرسالة الترحيبية..."></textarea>
+
+    <div class="switch-row">
+      <span>تفعيل الرسالة الترحيبية للتطبيق</span>
+      <input type="checkbox" id="welcomeActive" />
+    </div>
+
+    <button type="button" class="action-btn" id="saveWelcomeBtn">حفظ الرسالة الترحيبية</button>
+  </div>
+
+  <!-- بطاقة العمليات الأساسية -->
   <div class="card">
     <h1>Meka Pro</h1>
     <p class="subtitle">إنشاء حساب، شحن/سحب، بحث، حظر، وفك ارتباط الجهاز</p>
@@ -209,7 +274,6 @@
       <button type="button" class="tab-btn" data-tab="manage">إدارة وحظر</button>
     </div>
 
-    <!-- إنشاء حساب -->
     <form id="registerForm" class="panel active" autocomplete="off">
       <label for="username">اسم المستخدم</label>
       <input type="text" id="username" placeholder="مثال: AbdulAzizYahya66" required />
@@ -217,13 +281,12 @@
       <label for="password">كلمة المرور</label>
       <input type="password" id="password" placeholder="••••" minlength="4" required />
 
-      <label for="welcomeMessage">الرسالة الترحيبية (اختياري)</label>
+      <label for="welcomeMessage">الرسالة الترحيبية للحساب (اختياري)</label>
       <input type="text" id="welcomeMessage" placeholder="أهلاً بك في Meka Pro! تم تفعيل حسابك بنجاح." />
 
       <button type="submit">إنشاء الحساب</button>
     </form>
 
-    <!-- شحن وسحب -->
     <div id="balancePanel" class="panel">
       <label for="balAccount">رقم الحساب</label>
       <input type="text" id="balAccount" placeholder="مثال: 1234567" required />
@@ -241,7 +304,6 @@
       </div>
     </div>
 
-    <!-- بحث / حظر / فك حظر / فك جهاز -->
     <div id="managePanel" class="panel">
       <label for="manageQuery">رقم الحساب أو اسم المستخدم</label>
       <input type="text" id="manageQuery" placeholder="مثال: 1234567 أو اسم المستخدم" required />
@@ -375,11 +437,14 @@
           if (payload.action === 'register') {
             panels.register.reset();
           }
+          return data;
         } else {
           showBox('error', {}, `خطأ (HTTP ${response.status}): ${data.message || 'تعذر تنفيذ العملية.'}`);
+          return null;
         }
       } catch (_) {
         showBox('error', {}, 'تعذر الاتصال بالسيرفر، تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
+        return null;
       } finally {
         if (triggerBtn) {
           triggerBtn.disabled = false;
@@ -387,6 +452,28 @@
         }
       }
     }
+
+    async function loadWelcomeMessage() {
+      const data = await sendAction(null, { action: 'load_welcome_message' });
+      if (data && data.status === 'success') {
+        document.getElementById('welcomeTitle').value = data.title || '';
+        document.getElementById('welcomeBody').value = data.message || '';
+        document.getElementById('welcomeActive').checked = Number(data.is_active) === 1;
+        resultBox.style.display = 'none';
+      }
+    }
+
+    document.getElementById('saveWelcomeBtn').addEventListener('click', async (e) => {
+      const title = document.getElementById('welcomeTitle').value.trim();
+      const message = document.getElementById('welcomeBody').value.trim();
+      const is_active = document.getElementById('welcomeActive').checked ? 1 : 0;
+      await sendAction(e.currentTarget, {
+        action: 'update_welcome_message',
+        title,
+        message,
+        is_active,
+      });
+    });
 
     panels.register.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -441,6 +528,8 @@
     document.getElementById('unbindBtn').addEventListener('click', (e) => {
       sendAction(e.currentTarget, { action: 'unbind_device', account_number: getManageQuery() });
     });
+
+    loadWelcomeMessage();
   </script>
 </body>
 </html>
