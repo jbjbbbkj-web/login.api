@@ -15,9 +15,6 @@
 
     .login-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; background: #000; }
     .login-card { width: 100%; max-width: 420px; background: #000; border: 2px solid #22c55e; border-radius: 26px; padding: 24px 20px; box-shadow: 0 0 25px rgba(34,197,94,0.35); }
-    .login-header { text-align: center; margin-bottom: 18px; }
-    .login-header h1 { margin: 0 0 4px; color: #22c55e; font-size: 1.35rem; font-weight: 800; }
-    .login-header p { margin: 0; color: #86efac; font-size: 0.88rem; }
     .input-wrap { display: flex; align-items: center; border: 1.5px solid #22c55e; border-radius: 999px; padding: 0 14px; height: 56px; margin-bottom: 18px; background: #000; }
     .input-wrap input { flex: 1; border: none; background: transparent; color: #22ff2a; font-size: 1rem; font-weight: 700; outline: none; text-align: center; direction: ltr; }
     .login-btn { width: 100%; height: 56px; border: none; border-radius: 999px; background: #22ff2a; color: #052e0b; font-size: 1.08rem; font-weight: 800; cursor: pointer; }
@@ -47,6 +44,12 @@
     .kpi-balance { background: linear-gradient(135deg, #34d399, #059669); }
     .kpi-tx { background: linear-gradient(135deg, #60a5fa, #2563eb); }
     .kpi-val { font-size: 1.55rem; font-weight: 800; direction: ltr; text-align: right; margin-top: 6px; }
+    .kpi-link {
+      display: inline-block; margin-top: 10px; padding: 5px 12px; border-radius: 999px;
+      background: #f97316; color: #fff; font-size: 0.78rem; font-weight: 800;
+      border: none; cursor: pointer; text-decoration: none;
+    }
+    .kpi-link.sky { background: #38bdf8; color: #082f49; }
 
     .panel-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; }
     .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -68,17 +71,12 @@
     .t-ban { background: #ef4444; color: #fff; }
     .t-unban { background: #22c55e; color: #052e0b; }
     .t-del { background: #7f1d1d; color: #fff; }
-
-    .drawer-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; z-index: 1200; }
-    .drawer-backdrop.open { display: block; }
-    .drawer { position: fixed; top: 0; right: 0; width: 320px; max-width: 88vw; height: 100vh; background: #fff; border-left: 2px solid #e5e7eb; padding: 16px; transform: translateX(105%); transition: transform 0.25s ease; z-index: 1201; display: flex; flex-direction: column; gap: 8px; }
-    .drawer.open { transform: translateX(0); }
-    .drawer-item { width: 100%; text-align: right; padding: 12px 14px; border-radius: 10px; border: 1px solid #e5e7eb; background: #f9fafb; color: #111827; font-weight: 800; cursor: pointer; }
-    .drawer-item.active { background: #e11d48; color: #fff; border-color: #e11d48; }
+    .t-info { background: #0284c7; color: #fff; }
 
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.65); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 2000; }
     .modal-backdrop.open { display: flex; }
-    .modal-card { width: 100%; max-width: 440px; background: #fff; color: #111827; border-radius: 16px; padding: 20px; }
+    .modal-card { width: 100%; max-width: 440px; background: #fff; color: #111827; border-radius: 16px; padding: 20px; max-height: 88vh; overflow-y: auto; }
+    .modal-card.wide { max-width: 780px; }
     .m-input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #d1d5db; background: #f9fafb; color: #111827; font-weight: 700; margin-bottom: 10px; outline: none; }
     .m-actions { display: flex; gap: 8px; }
     .m-ok { flex: 1; padding: 11px; border: none; border-radius: 10px; background: #10b981; color: #fff; font-weight: 800; cursor: pointer; }
@@ -86,6 +84,8 @@
     .msg { display: none; margin-top: 8px; font-weight: 700; font-size: 0.9rem; }
     .msg.error { display: block; color: #b91c1c; }
     .msg.success { display: block; color: #047857; }
+    .report-sec { margin-top: 12px; padding: 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e5e7eb; }
+    .report-sec h4 { margin: 0 0 8px; color: #0f172a; }
   </style>
 </head>
 <body>
@@ -93,9 +93,9 @@
   <div class="page active" id="loginView">
     <div class="login-wrap">
       <div class="login-card">
-        <div class="login-header">
-          <h1>لوحة تحكم المدير</h1>
-          <p>دخول المدير فقط - دولة ماكس</p>
+        <div style="text-align:center;margin-bottom:18px;">
+          <h1 style="margin:0 0 4px;color:#22c55e;">لوحة تحكم المدير</h1>
+          <p style="margin:0;color:#86efac;">دخول المدير فقط - دولة ماكس</p>
         </div>
         <div class="input-wrap">
           <input type="password" id="adminPassInput" placeholder="كلمة مرور المدير" autocomplete="off" />
@@ -114,10 +114,10 @@
           <span class="badge-pill" id="freeModeBadge">الوضع المجاني: OFF</span>
         </div>
         <div class="header-actions">
-          <button type="button" class="h-btn h-menu" id="openDrawerBtn">☰ القائمة</button>
           <a class="h-btn h-menu" href="agents.html">رابط الوكلاء</a>
           <button type="button" class="h-btn h-add" id="topAddBtn">+ إضافة حساب</button>
           <button type="button" class="h-btn h-agents" id="topAgentsBtn">الوكلاء</button>
+          <button type="button" class="h-btn h-tx" id="topTxBtn">المعاملات</button>
           <button type="button" class="h-btn h-tx" id="topBulkDepositBtn">+ شحن جماعي</button>
           <button type="button" class="h-btn h-warn" id="topBulkBanBtn">تعطيل الجميع</button>
           <button type="button" class="h-btn h-warn" id="topBulkUnbanBtn">تفعيل الجميع</button>
@@ -134,9 +134,19 @@
     <main class="admin-main">
       <div class="msg" id="adminAlert"></div>
       <div class="cards-row">
-        <div class="kpi-card kpi-users"><div>إجمالي الحسابات النشطة</div><div class="kpi-val" id="statUsers">0</div></div>
-        <div class="kpi-card kpi-balance"><div>إجمالي الأرصدة</div><div class="kpi-val" id="statBalance">0</div></div>
-        <div class="kpi-card kpi-tx"><div>عدد الحسابات المعروضة</div><div class="kpi-val" id="statShown">0</div></div>
+        <div class="kpi-card kpi-users">
+          <div>إجمالي الحسابات النشطة</div>
+          <div class="kpi-val" id="statUsers">0</div>
+        </div>
+        <div class="kpi-card kpi-balance">
+          <div>إجمالي الأرصدة</div>
+          <div class="kpi-val" id="statBalance">0</div>
+        </div>
+        <div class="kpi-card kpi-tx">
+          <div>إجمالي المعاملات</div>
+          <div class="kpi-val" id="statTx">0</div>
+          <button type="button" class="kpi-link" id="openTxDetailsBtn">عرض التفاصيل</button>
+        </div>
       </div>
 
       <section class="panel-box" id="sectionUsers">
@@ -165,114 +175,65 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>رقم الحساب</th><th>الاسم</th><th>الرصيد الحالي</th></tr></thead>
-            <tbody id="supervisorsTable"><tr><td colspan="3">جاري التحميل...</td></tr></tbody>
+            <thead><tr><th>رقم الحساب</th><th>الاسم</th><th>الرصيد الحالي</th><th>التفاصيل والتقرير اليومي</th></tr></thead>
+            <tbody id="supervisorsTable"><tr><td colspan="4">جاري التحميل...</td></tr></tbody>
           </table>
         </div>
       </section>
     </main>
   </div>
 
-  <div class="drawer-backdrop" id="drawerBackdrop"></div>
-  <aside class="drawer" id="drawer">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong>القائمة الجانبية</strong>
-      <button type="button" class="h-btn h-danger" id="closeDrawerBtn">✕</button>
-    </div>
-    <button type="button" class="drawer-item active" data-tab="users">المستخدمين</button>
-    <button type="button" class="drawer-item" data-tab="supervisors">الوكلاء / المشرفين</button>
-    <button type="button" class="drawer-item" id="drawerAddBtn">إضافة حساب</button>
-    <button type="button" class="drawer-item" id="drawerBulkBtn">شحن جماعي</button>
-    <button type="button" class="drawer-item" id="drawerFreeBtn">الوضع المجاني (تفعيل/إلغاء)</button>
-  </aside>
-
-  <div class="modal-backdrop" id="opModal">
-    <div class="modal-card">
-      <h3 style="margin:0 0 12px;text-align:center;" id="opTitle">شحن رصيد</h3>
-      <input type="text" class="m-input" id="opAccount" placeholder="رقم الحساب" />
-      <input type="number" class="m-input" id="opAmount" step="0.01" min="0.01" placeholder="المبلغ" />
-      <input type="text" class="m-input" id="opNote" placeholder="ملاحظة (اختياري)" />
-      <div class="m-actions">
-        <button type="button" class="m-ok" id="opSubmitBtn">تأكيد</button>
-        <button type="button" class="m-cancel" id="opCancelBtn">إلغاء</button>
+  <!-- نافذة تقرير الوكيل اليومي -->
+  <div class="modal-backdrop" id="agentReportModal">
+    <div class="modal-card wide">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;" id="repTitle">تفاصيل الوكيل والتقرير اليومي</h3>
+        <button type="button" class="m-cancel" style="flex:0;padding:6px 14px;" id="closeRepBtn">إغلاق</button>
       </div>
-      <div class="msg" id="opMsg"></div>
+      <div id="repBody" style="margin-top:10px;">جاري التحميل...</div>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="editModal">
-    <div class="modal-card">
-      <h3 style="margin:0 0 12px;text-align:center;">تعديل بيانات الحساب</h3>
-      <input type="text" class="m-input" id="editAcc" readonly />
-      <input type="text" class="m-input" id="editUser" placeholder="اسم المستخدم" />
-      <input type="text" class="m-input" id="editPass" placeholder="كلمة المرور الجديدة (اختياري)" />
-      <div class="m-actions">
-        <button type="button" class="m-ok" id="editSubmitBtn">حفظ</button>
-        <button type="button" class="m-cancel" id="editCancelBtn">إلغاء</button>
+  <!-- نافذة تفاصيل المعاملات -->
+  <div class="modal-backdrop" id="txModal">
+    <div class="modal-card wide">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">تفاصيل معاملات وتحويلات المستخدمين</h3>
+        <button type="button" class="m-cancel" style="flex:0;padding:6px 14px;" id="closeTxBtn">إغلاق</button>
       </div>
-      <div class="msg" id="editMsg"></div>
+      <div class="table-wrap">
+        <table style="min-width:640px;">
+          <thead>
+            <tr><th>رقم حساب المرسل</th><th>الاسم</th><th>رقم حساب المستفيد</th><th>المبلغ</th><th>النوع</th><th>الوقت</th></tr>
+          </thead>
+          <tbody id="txTable"><tr><td colspan="6">جاري التحميل...</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="createModal">
-    <div class="modal-card">
-      <h3 style="margin:0 0 12px;text-align:center;">إنشاء حساب جديد</h3>
-      <input type="text" class="m-input" id="newUser" placeholder="اسم المستخدم" />
-      <input type="password" class="m-input" id="newPass" placeholder="كلمة المرور" />
-      <div class="m-actions">
-        <button type="button" class="m-ok" id="createSubmitBtn">إنشاء</button>
-        <button type="button" class="m-cancel" id="createCancelBtn">إلغاء</button>
-      </div>
-      <div class="msg" id="createMsg"></div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="assignModal">
-    <div class="modal-card">
-      <h3 style="margin:0 0 12px;text-align:center;">تعيين مشرف جديد</h3>
-      <input type="text" class="m-input" id="assignAcc" placeholder="رقم الحساب" />
-      <div class="m-actions">
-        <button type="button" class="m-ok" id="assignSubmitBtn">تعيين</button>
-        <button type="button" class="m-cancel" id="assignCancelBtn">إلغاء</button>
-      </div>
-      <div class="msg" id="assignMsg"></div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="bulkModal">
-    <div class="modal-card">
-      <h3 style="margin:0 0 12px;text-align:center;">شحن جماعي لجميع المستخدمين</h3>
-      <input type="number" class="m-input" id="bulkAmt" step="0.01" min="0.01" placeholder="أدخل المبلغ" />
-      <div class="m-actions">
-        <button type="button" class="m-ok" id="bulkSubmitBtn">شحن الجميع</button>
-        <button type="button" class="m-cancel" id="bulkCancelBtn">إلغاء</button>
-      </div>
-      <div class="msg" id="bulkMsg"></div>
-    </div>
-  </div>
+  <!-- نوافذ العمليات والتعديل والإنشاء والتعيين والشحن الجماعي -->
+  <div class="modal-backdrop" id="opModal"><div class="modal-card"><h3 style="margin:0 0 12px;text-align:center;" id="opTitle">شحن رصيد</h3><input type="text" class="m-input" id="opAccount" placeholder="رقم الحساب" /><input type="number" class="m-input" id="opAmount" step="0.01" min="0.01" placeholder="المبلغ" /><input type="text" class="m-input" id="opNote" placeholder="ملاحظة (اختياري)" /><div class="m-actions"><button type="button" class="m-ok" id="opSubmitBtn">تأكيد</button><button type="button" class="m-cancel" id="opCancelBtn">إلغاء</button></div><div class="msg" id="opMsg"></div></div></div>
+  <div class="modal-backdrop" id="editModal"><div class="modal-card"><h3 style="margin:0 0 12px;text-align:center;">تعديل بيانات الحساب</h3><input type="text" class="m-input" id="editAcc" readonly /><input type="text" class="m-input" id="editUser" placeholder="اسم المستخدم" /><input type="text" class="m-input" id="editPass" placeholder="كلمة المرور الجديدة (اختياري)" /><div class="m-actions"><button type="button" class="m-ok" id="editSubmitBtn">حفظ</button><button type="button" class="m-cancel" id="editCancelBtn">إلغاء</button></div><div class="msg" id="editMsg"></div></div></div>
+  <div class="modal-backdrop" id="createModal"><div class="modal-card"><h3 style="margin:0 0 12px;text-align:center;">إنشاء حساب جديد</h3><input type="text" class="m-input" id="newUser" placeholder="اسم المستخدم" /><input type="password" class="m-input" id="newPass" placeholder="كلمة المرور" /><div class="m-actions"><button type="button" class="m-ok" id="createSubmitBtn">إنشاء</button><button type="button" class="m-cancel" id="createCancelBtn">إلغاء</button></div><div class="msg" id="createMsg"></div></div></div>
+  <div class="modal-backdrop" id="assignModal"><div class="modal-card"><h3 style="margin:0 0 12px;text-align:center;">تعيين مشرف جديد</h3><input type="text" class="m-input" id="assignAcc" placeholder="رقم الحساب" /><div class="m-actions"><button type="button" class="m-ok" id="assignSubmitBtn">تعيين</button><button type="button" class="m-cancel" id="assignCancelBtn">إلغاء</button></div><div class="msg" id="assignMsg"></div></div></div>
+  <div class="modal-backdrop" id="bulkModal"><div class="modal-card"><h3 style="margin:0 0 12px;text-align:center;">شحن جماعي لجميع المستخدمين</h3><input type="number" class="m-input" id="bulkAmt" step="0.01" min="0.01" placeholder="أدخل المبلغ" /><div class="m-actions"><button type="button" class="m-ok" id="bulkSubmitBtn">شحن الجميع</button><button type="button" class="m-cancel" id="bulkCancelBtn">إلغاء</button></div><div class="msg" id="bulkMsg"></div></div></div>
 
   <script>
     const API_URL = 'register.php';
-    let adminPassCache = '';
-    let currentFreeMode = false;
-    let cachedUsers = [];
-    let currentOp = 'deposit';
-
+    let adminPassCache = '', currentFreeMode = false, cachedUsers = [], currentOp = 'deposit';
     const formatNum = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
     const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const setAlert = (t, m) => { const el = document.getElementById('adminAlert'); el.className = m ? `msg ${t}` : 'msg'; el.textContent = m || ''; };
     const syncFree = () => {
       const txt = `الوضع المجاني: ${currentFreeMode ? 'ON' : 'OFF'}`;
       document.getElementById('freeModeBadge').textContent = txt;
-      const b = document.getElementById('topToggleFreeBtn');
-      b.textContent = txt; b.className = `h-btn ${currentFreeMode ? 'h-free-on' : 'h-free-off'}`;
+      const b = document.getElementById('topToggleFreeBtn'); b.textContent = txt; b.className = `h-btn ${currentFreeMode ? 'h-free-on' : 'h-free-off'}`;
     };
 
     async function apiCall(payload) {
-      const body = { ...payload, admin_password: adminPassCache };
-      const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(body) });
-      const raw = await res.text();
-      const s = raw.indexOf('{'), e = raw.lastIndexOf('}');
+      const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ ...payload, admin_password: adminPassCache }) });
+      const raw = await res.text(); const s = raw.indexOf('{'), e = raw.lastIndexOf('}');
       const data = JSON.parse((s !== -1 && e !== -1) ? raw.slice(s, e + 1) : raw);
       if (!res.ok || data.success === false || data.status === 'error') throw new Error(data.message || 'فشل الطلب');
       return data;
@@ -282,21 +243,18 @@
       const d = await apiCall({ action: 'admin_stats' });
       document.getElementById('statUsers').textContent = formatNum(d.active_users);
       document.getElementById('statBalance').textContent = formatNum(d.total_balance);
+      document.getElementById('statTx').textContent = formatNum(d.total_transactions);
       currentFreeMode = Boolean(d.free_mode); syncFree();
     }
 
     async function loadUsers(search = '') {
       const d = await apiCall({ action: 'list_users', search });
       cachedUsers = d.users || [];
-      document.getElementById('statShown').textContent = formatNum(cachedUsers.length);
       const tb = document.getElementById('usersTable');
-      if (!cachedUsers.length) { tb.innerHTML = '<tr><td colspan="6">لا يوجد مستخدمون</td></tr>'; return; }
-      tb.innerHTML = cachedUsers.map(u => {
-        const banned = u.status === 'banned';
-        const acc = esc(u.account_number);
+      tb.innerHTML = cachedUsers.length ? cachedUsers.map(u => {
+        const banned = u.status === 'banned', acc = esc(u.account_number);
         return `<tr>
-          <td style="direction:ltr;text-align:right;">${acc}</td>
-          <td>${esc(u.username)}</td>
+          <td style="direction:ltr;text-align:right;">${acc}</td><td>${esc(u.username)}</td>
           <td style="direction:ltr;text-align:right;">${esc(u.plain_password || '—')}</td>
           <td style="direction:ltr;text-align:right;">${formatNum(u.balance)}</td>
           <td><span class="status-pill ${banned ? 'st-banned' : 'st-active'}">${banned ? 'محظور' : 'نشط'}</span></td>
@@ -307,124 +265,110 @@
             <button type="button" class="t-btn t-del" data-act="delete_user" data-acc="${acc}">حذف</button>
           </div></td>
         </tr>`;
-      }).join('');
+      }).join('') : '<tr><td colspan="6">لا يوجد مستخدمون</td></tr>';
     }
 
     async function loadSupervisors() {
       const d = await apiCall({ action: 'list_supervisors' });
       const list = d.supervisors || [];
       const tb = document.getElementById('supervisorsTable');
-      tb.innerHTML = list.length ? list.map(s => `<tr><td style="direction:ltr;text-align:right;">${esc(s.account_number)}</td><td>${esc(s.username)}</td><td style="direction:ltr;text-align:right;">${formatNum(s.balance)}</td></tr>`).join('') : '<tr><td colspan="3">لا يوجد وكلاء</td></tr>';
+      tb.innerHTML = list.length ? list.map(s => `<tr>
+        <td style="direction:ltr;text-align:right;">${esc(s.account_number)}</td>
+        <td>${esc(s.username)}</td>
+        <td style="direction:ltr;text-align:right;">${formatNum(s.balance)}</td>
+        <td><button type="button" class="t-btn t-info" data-rep-acc="${esc(s.account_number)}">عرض التفاصيل</button></td>
+      </tr>`).join('') : '<tr><td colspan="4">لا يوجد وكلاء</td></tr>';
     }
 
-    document.getElementById('adminLoginBtn').onclick = async () => {
-      const p = document.getElementById('adminPassInput').value.trim();
-      const msg = document.getElementById('loginMsg');
-      if (!p) { msg.className = 'msg error'; msg.textContent = 'أدخل كلمة المرور'; return; }
+    document.getElementById('supervisorsTable').onclick = async e => {
+      const btn = e.target.closest('button[data-rep-acc]'); if (!btn) return;
+      const acc = btn.dataset.repAcc;
+      const modal = document.getElementById('agentReportModal'), body = document.getElementById('repBody');
+      body.innerHTML = 'جاري التحميل...'; modal.classList.add('open');
       try {
-        adminPassCache = p;
-        await apiCall({ action: 'admin_login', password: p });
-        document.getElementById('loginView').classList.remove('active');
-        document.getElementById('adminView').classList.add('active');
-        await Promise.all([loadStats(), loadUsers(), loadSupervisors()]);
-      } catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
+        const d = await apiCall({ action: 'agent_report', account_number: acc });
+        const sum = d.summary || {};
+        const renderList = (arr, tpl) => arr.length ? `<ul style="margin:0;padding-right:18px;">${arr.map(tpl).join('')}</ul>` : '<div style="color:#6b7280;">لا يوجد اليوم</div>';
+        body.innerHTML = `
+          <div style="display:flex;gap:12px;flex-wrap:wrap;font-weight:800;">
+            <span>الوكيل: ${esc(d.agent.username)} (${esc(d.agent.account_number)})</span>
+            <span>الرصيد الحالي: ${formatNum(d.agent.balance)}</span>
+            <span>إجمالي الشحن اليوم: ${formatNum(sum.total_deposits_today)}</span>
+          </div>
+          <div class="report-sec"><h4>الحسابات المفتوحة اليوم (${sum.opened_count || 0})</h4>${renderList(d.opened_accounts || [], x => `<li>رقم: <strong>${esc(x.target_account)}</strong> | الاسم: ${esc(x.target_name)} | كلمة المرور: <strong>${esc(x.target_password || '—')}</strong></li>`)}</div>
+          <div class="report-sec"><h4>الشحن اليومي (${sum.deposits_count || 0})</h4>${renderList(d.deposits || [], x => `<li>من حساب الوكيل إلى <strong>${esc(x.target_account)}</strong> | المبلغ: <strong>${formatNum(x.amount)}</strong></li>`)}</div>
+          <div class="report-sec"><h4>الحظر (${sum.bans_count || 0}) / فك الحظر (${sum.unbans_count || 0}) / الحذف (${sum.deletes_count || 0}) / فك الارتباط (${sum.unbinds_count || 0})</h4>
+            ${renderList([...(d.bans||[]), ...(d.unbans||[]), ...(d.deletes||[]), ...(d.unbinds||[]), ...(d.others||[])], x => `<li>${esc(x.details || x.action_type)} — الحساب: <strong>${esc(x.target_account)}</strong></li>`)}
+          </div>
+        `;
+      } catch (err) { body.innerHTML = `<div class="msg error">${esc(err.message)}</div>`; }
+    };
+    document.getElementById('closeRepBtn').onclick = () => document.getElementById('agentReportModal').classList.remove('open');
+
+    const openTxDetails = async () => {
+      const m = document.getElementById('txModal'), tb = document.getElementById('txTable');
+      tb.innerHTML = '<tr><td colspan="6">جاري التحميل...</td></tr>'; m.classList.add('open');
+      try {
+        const d = await apiCall({ action: 'list_transactions' });
+        const list = d.transactions || [];
+        tb.innerHTML = list.length ? list.map(t => `<tr>
+          <td style="direction:ltr;text-align:right;">${esc(t.account_number)}</td>
+          <td>${esc(t.sender_name || '—')}</td>
+          <td style="direction:ltr;text-align:right;">${esc(t.recipient_account || t.account_number)}</td>
+          <td style="direction:ltr;text-align:right;">${formatNum(t.amount)}</td>
+          <td>${esc(t.type)}</td>
+          <td>${esc(t.created_at)}</td>
+        </tr>`).join('') : '<tr><td colspan="6">لا توجد معاملات</td></tr>';
+      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+    };
+    document.getElementById('openTxDetailsBtn').onclick = openTxDetails;
+    document.getElementById('topTxBtn').onclick = openTxDetails;
+    document.getElementById('closeTxBtn').onclick = () => document.getElementById('txModal').classList.remove('open');
+
+    document.getElementById('adminLoginBtn').onclick = async () => {
+      const p = document.getElementById('adminPassInput').value.trim(), msg = document.getElementById('loginMsg');
+      try { adminPassCache = p; await apiCall({ action: 'admin_login', password: p }); document.getElementById('loginView').classList.remove('active'); document.getElementById('adminView').classList.add('active'); await Promise.all([loadStats(), loadUsers(), loadSupervisors()]); }
+      catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
     };
 
-    const drawer = document.getElementById('drawer'), backdrop = document.getElementById('drawerBackdrop');
-    document.getElementById('openDrawerBtn').onclick = () => { drawer.classList.add('open'); backdrop.classList.add('open'); };
-    document.getElementById('closeDrawerBtn').onclick = backdrop.onclick = () => { drawer.classList.remove('open'); backdrop.classList.remove('open'); };
-
     const switchTab = t => {
-      document.querySelectorAll('.drawer-item[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
       document.getElementById('sectionUsers').style.display = t === 'users' ? 'block' : 'none';
       document.getElementById('sectionSupervisors').style.display = t === 'supervisors' ? 'block' : 'none';
       if (t === 'supervisors') loadSupervisors();
-      drawer.classList.remove('open'); backdrop.classList.remove('open');
     };
-    document.querySelectorAll('.drawer-item[data-tab]').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
     document.getElementById('topAgentsBtn').onclick = () => switchTab('supervisors');
-
     document.getElementById('searchBtn').onclick = () => loadUsers(document.getElementById('searchInput').value.trim());
     document.getElementById('refreshBtn').onclick = () => Promise.all([loadStats(), loadUsers(document.getElementById('searchInput').value.trim())]);
 
     document.getElementById('usersTable').onclick = async e => {
       const b = e.target.closest('button[data-act]'); if (!b) return;
       const act = b.dataset.act, acc = b.dataset.acc;
-      if (act === 'deposit') {
-        currentOp = 'deposit';
-        document.getElementById('opTitle').textContent = 'شحن رصيد';
-        document.getElementById('opAccount').value = acc; document.getElementById('opAmount').value = ''; document.getElementById('opNote').value = '';
-        document.getElementById('opMsg').className = 'msg'; document.getElementById('opModal').classList.add('open'); return;
-      }
-      if (act === 'edit') {
-        document.getElementById('editAcc').value = acc; document.getElementById('editUser').value = b.dataset.user || ''; document.getElementById('editPass').value = '';
-        document.getElementById('editMsg').className = 'msg'; document.getElementById('editModal').classList.add('open'); return;
-      }
+      if (act === 'deposit') { currentOp = 'deposit'; document.getElementById('opTitle').textContent = 'شحن رصيد'; document.getElementById('opAccount').value = acc; document.getElementById('opAmount').value = ''; document.getElementById('opNote').value = ''; document.getElementById('opMsg').className = 'msg'; document.getElementById('opModal').classList.add('open'); return; }
+      if (act === 'edit') { document.getElementById('editAcc').value = acc; document.getElementById('editUser').value = b.dataset.user || ''; document.getElementById('editPass').value = ''; document.getElementById('editMsg').className = 'msg'; document.getElementById('editModal').classList.add('open'); return; }
       if (act === 'delete_user' && !confirm(`حذف الحساب ${acc} نهائياً؟`)) return;
-      try { const r = await apiCall({ action: act, account_number: acc }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); }
-      catch (err) { setAlert('error', err.message); }
+      try { const r = await apiCall({ action: act, account_number: acc }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } catch (err) { setAlert('error', err.message); }
     };
 
     document.getElementById('opCancelBtn').onclick = () => document.getElementById('opModal').classList.remove('open');
-    document.getElementById('opSubmitBtn').onclick = async () => {
-      const acc = document.getElementById('opAccount').value.trim(), amt = Number(document.getElementById('opAmount').value), note = document.getElementById('opNote').value.trim();
-      const msg = document.getElementById('opMsg');
-      try { const r = await apiCall({ action: currentOp, account_number: acc, amount: amt, note }); msg.className = 'msg success'; msg.textContent = r.message; await Promise.all([loadStats(), loadUsers()]); }
-      catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
-    };
-
+    document.getElementById('opSubmitBtn').onclick = async () => { try { const r = await apiCall({ action: currentOp, account_number: document.getElementById('opAccount').value.trim(), amount: Number(document.getElementById('opAmount').value), note: document.getElementById('opNote').value.trim() }); document.getElementById('opMsg').className = 'msg success'; document.getElementById('opMsg').textContent = r.message; await Promise.all([loadStats(), loadUsers()]); } catch (e) { document.getElementById('opMsg').className = 'msg error'; document.getElementById('opMsg').textContent = e.message; } };
     document.getElementById('editCancelBtn').onclick = () => document.getElementById('editModal').classList.remove('open');
-    document.getElementById('editSubmitBtn').onclick = async () => {
-      const acc = document.getElementById('editAcc').value.trim(), u = document.getElementById('editUser').value.trim(), p = document.getElementById('editPass').value;
-      const msg = document.getElementById('editMsg');
-      try { const r = await apiCall({ action: 'update_user', account_number: acc, username: u, password: p }); msg.className = 'msg success'; msg.textContent = r.message; await loadUsers(); }
-      catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
-    };
-
-    const openCreate = () => { document.getElementById('newUser').value = ''; document.getElementById('newPass').value = ''; document.getElementById('createMsg').className = 'msg'; document.getElementById('createModal').classList.add('open'); };
-    document.getElementById('topAddBtn').onclick = openCreate;
-    document.getElementById('drawerAddBtn').onclick = () => { drawer.classList.remove('open'); backdrop.classList.remove('open'); openCreate(); };
+    document.getElementById('editSubmitBtn').onclick = async () => { try { const r = await apiCall({ action: 'update_user', account_number: document.getElementById('editAcc').value.trim(), username: document.getElementById('editUser').value.trim(), password: document.getElementById('editPass').value }); document.getElementById('editMsg').className = 'msg success'; document.getElementById('editMsg').textContent = r.message; await loadUsers(); } catch (e) { document.getElementById('editMsg').className = 'msg error'; document.getElementById('editMsg').textContent = e.message; } };
+    document.getElementById('topAddBtn').onclick = () => { document.getElementById('newUser').value = ''; document.getElementById('newPass').value = ''; document.getElementById('createMsg').className = 'msg'; document.getElementById('createModal').classList.add('open'); };
     document.getElementById('createCancelBtn').onclick = () => document.getElementById('createModal').classList.remove('open');
-    document.getElementById('createSubmitBtn').onclick = async () => {
-      const u = document.getElementById('newUser').value.trim(), p = document.getElementById('newPass').value, msg = document.getElementById('createMsg');
-      try { const r = await apiCall({ action: 'admin_create_user', username: u, password: p }); msg.className = 'msg success'; msg.textContent = `تم الإنشاء ✅ رقم الحساب: ${r.account_number}`; await Promise.all([loadStats(), loadUsers()]); }
-      catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
-    };
-
+    document.getElementById('createSubmitBtn').onclick = async () => { try { const r = await apiCall({ action: 'admin_create_user', username: document.getElementById('newUser').value.trim(), password: document.getElementById('newPass').value }); document.getElementById('createMsg').className = 'msg success'; document.getElementById('createMsg').textContent = `تم الإنشاء ✅ رقم الحساب: ${r.account_number}`; await Promise.all([loadStats(), loadUsers()]); } catch (e) { document.getElementById('createMsg').className = 'msg error'; document.getElementById('createMsg').textContent = e.message; } };
     document.getElementById('openAssignBtn').onclick = () => { document.getElementById('assignAcc').value = ''; document.getElementById('assignMsg').className = 'msg'; document.getElementById('assignModal').classList.add('open'); };
     document.getElementById('assignCancelBtn').onclick = () => document.getElementById('assignModal').classList.remove('open');
-    document.getElementById('assignSubmitBtn').onclick = async () => {
-      const acc = document.getElementById('assignAcc').value.trim(), msg = document.getElementById('assignMsg');
-      try { const r = await apiCall({ action: 'assign_supervisor', account_number: acc }); msg.className = 'msg success'; msg.textContent = r.message; await loadSupervisors(); }
-      catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
-    };
-
-    const openBulk = () => { document.getElementById('bulkAmt').value = ''; document.getElementById('bulkMsg').className = 'msg'; document.getElementById('bulkModal').classList.add('open'); };
-    document.getElementById('topBulkDepositBtn').onclick = openBulk;
-    document.getElementById('drawerBulkBtn').onclick = () => { drawer.classList.remove('open'); backdrop.classList.remove('open'); openBulk(); };
+    document.getElementById('assignSubmitBtn').onclick = async () => { try { const r = await apiCall({ action: 'assign_supervisor', account_number: document.getElementById('assignAcc').value.trim() }); document.getElementById('assignMsg').className = 'msg success'; document.getElementById('assignMsg').textContent = r.message; await loadSupervisors(); } catch (e) { document.getElementById('assignMsg').className = 'msg error'; document.getElementById('assignMsg').textContent = e.message; } };
+    document.getElementById('topBulkDepositBtn').onclick = () => { document.getElementById('bulkAmt').value = ''; document.getElementById('bulkMsg').className = 'msg'; document.getElementById('bulkModal').classList.add('open'); };
     document.getElementById('bulkCancelBtn').onclick = () => document.getElementById('bulkModal').classList.remove('open');
-    document.getElementById('bulkSubmitBtn').onclick = async () => {
-      const amt = Number(document.getElementById('bulkAmt').value), msg = document.getElementById('bulkMsg');
-      try { const r = await apiCall({ action: 'bulk_deposit', amount: amt }); msg.className = 'msg success'; msg.textContent = r.message; await Promise.all([loadStats(), loadUsers()]); }
-      catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
-    };
-
-    const toggleFree = async () => { try { const r = await apiCall({ action: 'toggle_free_mode' }); currentFreeMode = Boolean(r.free_mode); syncFree(); setAlert('success', r.message); } catch (e) { setAlert('error', e.message); } };
-    document.getElementById('topToggleFreeBtn').onclick = toggleFree;
-    document.getElementById('drawerFreeBtn').onclick = () => { drawer.classList.remove('open'); backdrop.classList.remove('open'); toggleFree(); };
-
+    document.getElementById('bulkSubmitBtn').onclick = async () => { try { const r = await apiCall({ action: 'bulk_deposit', amount: Number(document.getElementById('bulkAmt').value) }); document.getElementById('bulkMsg').className = 'msg success'; document.getElementById('bulkMsg').textContent = r.message; await Promise.all([loadStats(), loadUsers()]); } catch (e) { document.getElementById('bulkMsg').className = 'msg error'; document.getElementById('bulkMsg').textContent = e.message; } };
+    document.getElementById('topToggleFreeBtn').onclick = async () => { try { const r = await apiCall({ action: 'toggle_free_mode' }); currentFreeMode = Boolean(r.free_mode); syncFree(); setAlert('success', r.message); } catch (e) { setAlert('error', e.message); } };
     document.getElementById('topBulkBanBtn').onclick = async () => { if (confirm('حظر الجميع؟')) { const r = await apiCall({ action: 'bulk_ban' }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } };
     document.getElementById('topBulkUnbanBtn').onclick = async () => { const r = await apiCall({ action: 'bulk_unban' }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); };
-    document.getElementById('topResetBtn').onclick = async () => { if (confirm('تصفير جميع الأرصدة؟')) { const r = await apiCall({ action: 'bulk_reset_balance' }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } };
-    document.getElementById('topUnbindBtn').onclick = async () => { if (confirm('فك ربط جميع الأجهزة؟')) { const r = await apiCall({ action: 'bulk_unbind_device' }); setAlert('success', r.message); } };
+    document.getElementById('topResetBtn').onclick = async () => { if (confirm('تصفير الأرصدة؟')) { const r = await apiCall({ action: 'bulk_reset_balance' }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } };
+    document.getElementById('topUnbindBtn').onclick = async () => { if (confirm('فك ربط الأجهزة؟')) { const r = await apiCall({ action: 'bulk_unbind_device' }); setAlert('success', r.message); } };
     document.getElementById('topBulkDeleteBtn').onclick = async () => { if (confirm('حذف جميع المستخدمين العاديين؟')) { const r = await apiCall({ action: 'bulk_delete_users' }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } };
-
-    document.getElementById('topExportBtn').onclick = () => {
-      const rows = [['account_number','username','plain_password','balance','status'], ...cachedUsers.map(u => [u.account_number, u.username, u.plain_password || '', u.balance, u.status])];
-      const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'users_export.csv'; a.click();
-    };
-
+    document.getElementById('topExportBtn').onclick = () => { const rows = [['account_number','username','plain_password','balance','status'], ...cachedUsers.map(u => [u.account_number, u.username, u.plain_password || '', u.balance, u.status])]; const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'users_export.csv'; a.click(); };
     document.getElementById('logoutBtn').onclick = async () => { if (!confirm('تسجيل الخروج؟')) return; try { await apiCall({ action: 'admin_logout' }); } catch (_) {} location.reload(); };
   </script>
 </body>
