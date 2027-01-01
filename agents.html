@@ -81,22 +81,6 @@
       font-size: 1.05rem;
       cursor: pointer;
     }
-    .bell-badge {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      min-width: 20px;
-      height: 18px;
-      padding: 0 4px;
-      border-radius: 999px;
-      background: #ef4444;
-      color: #fff;
-      font-size: 0.68rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
     .hud-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .hud-brand { font-size: 0.98rem; font-weight: 800; color: var(--neon); }
     .mini-link {
@@ -270,7 +254,6 @@
     .tx-amt { color: #4ade80; font-family: "Share Tech Mono", "Tajawal", monospace; direction: ltr; }
     .tx-time { color: rgba(148, 163, 184, 0.85); font-family: "Share Tech Mono", monospace; font-size: 0.8rem; direction: ltr; }
 
-    /* بطاقة تم إنشاء الحساب */
     .created-badge {
       width: 58px;
       height: 58px;
@@ -377,9 +360,7 @@
       <div class="hud-left">
         <span class="hud-agent" id="hudAgentLabel">الوكيل: -</span>
         <span class="hud-balance" id="hudBalance">الرصيد: 0 ج.س</span>
-        <button type="button" class="bell-wrap" id="bellBtn" title="عدد العمليات">
-          🔔 <span class="bell-badge" id="bellCount">0</span>
-        </button>
+        <button type="button" class="bell-wrap" id="bellBtn" title="إشعارات">🔔</button>
       </div>
       <div class="hud-right">
         <span class="hud-brand" id="hudEdition">ماكس 2025</span>
@@ -511,7 +492,7 @@
           <span class="info-lbl">الرصيد المبدئي:</span>
         </div>
       </div>
-      <button type="button" class="done-btn" id="createdDoneBtn">تم ⚡</button>
+      <button type="button" class="done-btn" id="createdDoneBtn">تم 👍</button>
     </div>
   </div>
 
@@ -549,7 +530,6 @@
       if (username) document.getElementById('hudAgentLabel').textContent = `الوكيل: ${username}`;
       document.getElementById('hudBalance').textContent = `الرصيد: ${fmt(currentAgentBalance)} ج.س`;
       document.getElementById('hudEdition').textContent = currentEdition;
-      document.getElementById('bellCount').textContent = String(opsCount);
       const locked = currentAgentBalance <= 0;
       document.querySelectorAll('.agent-lockable').forEach(el => el.disabled = locked);
     }
