@@ -76,6 +76,28 @@ function isAgentOrSupervisorRow(array $user): bool
     return str_starts_with($acc, '5') || str_starts_with($acc, '6');
 }
 
+function getFreeMode(PDO $pdo): bool
+{
+    $exists = $pdo->query("SELECT to_regclass('public.app_settings')")->fetchColumn();
+    if (!$exists) return false;
+    $val = $pdo->query("SELECT free_mode FROM app_settings ORDER BY id ASC LIMIT 1")->fetchColumn();
+    return (int)$val === 1;
+}
+
+function setFreeMode(PDO $pdo, int $mode): void
+{
+    $exists = $pdo->query("SELECT to_regclass('public.app_settings')")->fetchColumn();
+    if (!$exists) return;
+    $row = $pdo->query("SELECT id FROM app_settings ORDER BY id ASC LIMIT 1")->fetch();
+    if ($row) {
+        $stmt = $pdo->prepare("UPDATE app_settings SET free_mode = :m WHERE id = :id");
+        $stmt->execute([':m' => $mode ? 1 : 0, ':id' => $row['id']]);
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO app_settings (free_mode) VALUES (:m)");
+        $stmt->execute([':m' => $mode ? 1 : 0]);
+    }
+}
+
 function recordTransaction(PDO $pdo, string $accountNumber, float $amount, string $type, string $description): void
 {
     if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
@@ -162,7 +184,9 @@ $allowedActions = [
     'register','admin_create_user','send_otp','admin_login','admin_logout',
     'admin_stats','list_users','delete_user','deposit','withdraw','search',
     'ban','unban','unbind_device','assign_supervisor','list_supervisors',
-    'agent_login'
+    'agent_login',
+    'bulk_deposit','bulk_ban','bulk_unban','bulk_reset_balance','bulk_unbind_device','bulk_delete_users',
+    'get_free_mode','toggle_free_mode'
 ];
 $action = strtolower(trim((string)($data['action'] ?? 'register')));
 if (!in_array($action, $allowedActions, true)) $action = 'register';
@@ -225,6 +249,25 @@ try {
             'status_user'    => (string)($user['status'] ?? 'active'),
             'role'           => 'agent',
             'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
+            'free_mode'      => getFreeMode($pdo),
+        ]);
+    }
+
+    if ($action === 'get_free_mode') {
+        requireAdminAuth($data);
+        send_json(['status' => 'success', 'success' => true, 'free_mode' => getFreeMode($pdo)]);
+    }
+
+    if ($action === 'toggle_free_mode') {
+        requireAdminAuth($data);
+        $current = getFreeMode($pdo);
+        $next = $current ? 0 : 1;
+        setFreeMode($pdo, $next);
+        send_json([
+            'status'    => 'success',
+            'success'   => true,
+            'free_mode' => (bool)$next,
+            'message'   => $next ? 'تم تفعيل الوضع المجاني (تحويل بدون خصم من الرصيد).' : 'تم إلغاء الوضع المجاني (العودة إلى خصم الرصيد).',
         ]);
     }
 
@@ -244,6 +287,7 @@ try {
             'username'       => (string)$user['username'],
             'user_status'    => (string)($user['status'] ?? 'active'),
             'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
+            'free_mode'      => getFreeMode($pdo),
         ]);
     }
 
@@ -264,6 +308,7 @@ try {
             'success'       => true,
             'active_users'  => $activeUsers,
             'total_balance' => $totalBalance,
+            'free_mode'     => getFreeMode($pdo),
         ]);
     }
 
@@ -273,18 +318,20 @@ try {
         $selectCols = ['id', 'account_number', "{$nameColumn} AS username"];
         if (in_array('plain_password', $columns, true)) $selectCols[] = 'plain_password';
         if (in_array('status', $columns, true)) $selectCols[] = 'status'; else $selectCols[] = "'active' AS status";
+        if (in_array('role', $columns, true)) $selectCols[] = 'role'; else $selectCols[] = "'client' AS role";
         if ($balanceCol !== null) $selectCols[] = "{$balanceCol} AS balance"; else $selectCols[] = "0 AS balance";
 
         if ($search !== '') {
-            $stmt = $pdo->prepare("SELECT " . implode(', ', $selectCols) . " FROM users WHERE account_number ILIKE :s OR {$nameColumn} ILIKE :s ORDER BY id DESC LIMIT 300");
+            $stmt = $pdo->prepare("SELECT " . implode(', ', $selectCols) . " FROM users WHERE account_number ILIKE :s OR {$nameColumn} ILIKE :s ORDER BY id DESC LIMIT 500");
             $stmt->execute([':s' => '%' . $search . '%']);
         } else {
-            $stmt = $pdo->query("SELECT " . implode(', ', $selectCols) . " FROM users ORDER BY id DESC LIMIT 300");
+            $stmt = $pdo->query("SELECT " . implode(', ', $selectCols) . " FROM users ORDER BY id DESC LIMIT 500");
         }
         $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($users as &$u) {
             $u['balance'] = (float)($u['balance'] ?? 0);
             $u['status'] = (string)($u['status'] ?? 'active');
+            $u['plain_password'] = (string)($u['plain_password'] ?? '');
         }
         unset($u);
         send_json(['status' => 'success', 'success' => true, 'users' => $users]);
@@ -394,6 +441,7 @@ try {
             send_json(['status' => 'error', 'success' => false, 'message' => 'عمود الرصيد غير موجود في جدول users.'], 500);
         }
         $amount = round((float)$amountRaw, 2);
+        $freeMode = getFreeMode($pdo);
         $pdo->beginTransaction();
 
         $stmt = $pdo->prepare("SELECT id, account_number, {$balanceCol} AS balance" . (in_array('status', $columns, true) ? ", status" : "") . (in_array('role', $columns, true) ? ", role" : "") . " FROM users WHERE account_number = :acc FOR UPDATE");
@@ -424,45 +472,166 @@ try {
             }
             $agentBal = (float)$agentRow['balance'];
             if ($action === 'deposit') {
-                if ($agentBal < $amount) {
-                    $pdo->rollBack();
-                    send_json(['status' => 'error', 'success' => false, 'message' => 'رصيدك غير كافٍ لإتمام الشحن.'], 400);
+                if ($freeMode) {
+                    $agentBalanceAfter = $agentBal;
+                    recordTransaction($pdo, (string)$agentRow['account_number'], $amount, 'deposit', 'شحن مجاني (بدون خصم) لحساب ' . $accountNumber);
+                } else {
+                    if ($agentBal < $amount) {
+                        $pdo->rollBack();
+                        send_json(['status' => 'error', 'success' => false, 'message' => 'رصيدك غير كافٍ لإتمام الشحن.'], 400);
+                    }
+                    $agentBalanceAfter = round($agentBal - $amount, 2);
+                    $updAgent = $pdo->prepare("UPDATE users SET {$balanceCol} = :bal WHERE id = :id");
+                    $updAgent->execute([':bal' => $agentBalanceAfter, ':id' => $agentId]);
+                    recordTransaction($pdo, (string)$agentRow['account_number'], $amount, 'withdraw', 'خصم شحن لحساب ' . $accountNumber);
                 }
-                $agentBalanceAfter = round($agentBal - $amount, 2);
-                $updAgent = $pdo->prepare("UPDATE users SET {$balanceCol} = :bal WHERE id = :id");
-                $updAgent->execute([':bal' => $agentBalanceAfter, ':id' => $agentId]);
-                recordTransaction($pdo, (string)$agentRow['account_number'], $amount, 'withdraw', 'خصم شحن لحساب ' . $accountNumber);
             } else {
-                // سحب من المستخدم العادي ولا يرجع لرصيد الوكيل إطلاقاً
                 $agentBalanceAfter = $agentBal;
             }
         }
 
         $currentBalance = (float)$user['balance'];
-        if ($action === 'withdraw' && $currentBalance < $amount) {
+        if ($action === 'withdraw' && !$freeMode && $currentBalance < $amount) {
             $pdo->rollBack();
             send_json(['status' => 'error', 'success' => false, 'message' => 'الرصيد غير كافٍ لإتمام السحب.'], 400);
         }
-        $newBalance = $action === 'deposit' ? round($currentBalance + $amount, 2) : round($currentBalance - $amount, 2);
-        $update = $pdo->prepare("UPDATE users SET {$balanceCol} = :balance WHERE id = :id");
-        $update->execute([':balance' => $newBalance, ':id' => $user['id']]);
+        $newBalance = $freeMode
+            ? $currentBalance
+            : ($action === 'deposit' ? round($currentBalance + $amount, 2) : round($currentBalance - $amount, 2));
+
+        if (!$freeMode) {
+            $update = $pdo->prepare("UPDATE users SET {$balanceCol} = :balance WHERE id = :id");
+            $update->execute([':balance' => $newBalance, ':id' => $user['id']]);
+        }
         $txType = $action === 'deposit' ? 'deposit' : 'withdraw';
-        $defaultDesc = $action === 'deposit' ? 'شحن رصيد من الواجهة' : 'سحب رصيد من الواجهة';
+        $defaultDesc = ($freeMode ? 'تحويل في الوضع المجاني بدون خصم: ' : '') . ($action === 'deposit' ? 'شحن رصيد' : 'سحب رصيد');
         recordTransaction($pdo, (string)$user['account_number'], $amount, $txType, $note !== '' ? $note : $defaultDesc);
         $pdo->commit();
 
         $resp = [
             'status'         => 'success',
             'success'        => true,
-            'message'        => $action === 'deposit' ? 'تم شحن الرصيد بنجاح.' : 'تم سحب الرصيد بنجاح.',
+            'message'        => $freeMode
+                ? 'تمت العملية بنجاح (الوضع المجاني مفعل بدون خصم من الرصيد).'
+                : ($action === 'deposit' ? 'تم شحن الرصيد بنجاح.' : 'تم سحب الرصيد بنجاح.'),
             'account_number' => (string)$user['account_number'],
             'amount'         => $amount,
             'balance'        => $newBalance,
+            'free_mode'      => $freeMode,
         ];
         if ($agentBalanceAfter !== null) {
             $resp['agent_balance'] = $agentBalanceAfter;
         }
         send_json($resp);
+    }
+
+    if ($action === 'bulk_deposit') {
+        requireAdminAuth($data);
+        $amountRaw = $data['amount'] ?? null;
+        if (!is_numeric($amountRaw) || (float)$amountRaw <= 0) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'أدخل مبلغاً صحيحاً أكبر من صفر للشحن الجماعي.'], 400);
+        }
+        if ($balanceCol === null) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'عمود الرصيد غير موجود.'], 500);
+        }
+        $amount = round((float)$amountRaw, 2);
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("UPDATE users SET {$balanceCol} = COALESCE({$balanceCol}, 0) + :amt");
+        $stmt->execute([':amt' => $amount]);
+        $count = $stmt->rowCount();
+        $pdo->commit();
+        send_json([
+            'status'  => 'success',
+            'success' => true,
+            'message' => "تم شحن جميع المستخدمين ({$count}) بمبلغ {$amount} بنجاح.",
+            'count'   => $count,
+        ]);
+    }
+
+    if ($action === 'bulk_ban' || $action === 'bulk_unban') {
+        requireAdminAuth($data);
+        if (!in_array('status', $columns, true)) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'عمود status غير موجود.'], 400);
+        }
+        $newStatus = $action === 'bulk_ban' ? 'banned' : 'active';
+        $hasRole = in_array('role', $columns, true);
+        $sql = $hasRole
+            ? "UPDATE users SET status = :st WHERE COALESCE(LOWER(role), 'client') NOT IN ('agent', 'supervisor')"
+            : "UPDATE users SET status = :st";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([':st' => $newStatus]);
+        $count = $stmt->rowCount();
+        send_json([
+            'status'  => 'success',
+            'success' => true,
+            'message' => $action === 'bulk_ban'
+                ? "تم حظر جميع المستخدمين ({$count}) دفعة واحدة."
+                : "تم فك حظر جميع المستخدمين ({$count}) دفعة واحدة.",
+            'count'   => $count,
+        ]);
+    }
+
+    if ($action === 'bulk_reset_balance') {
+        requireAdminAuth($data);
+        if ($balanceCol === null) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'عمود الرصيد غير موجود.'], 500);
+        }
+        $stmt = $pdo->query("UPDATE users SET {$balanceCol} = 0");
+        $count = $stmt->rowCount();
+        send_json([
+            'status'  => 'success',
+            'success' => true,
+            'message' => "تم تصفير أرصدة جميع المستخدمين ({$count}) إلى 0.",
+            'count'   => $count,
+        ]);
+    }
+
+    if ($action === 'bulk_unbind_device') {
+        requireAdminAuth($data);
+        $pdo->beginTransaction();
+        $count = 0;
+        if (!empty($deviceCols)) {
+            $sets = array_map(fn($c) => "{$c} = NULL", $deviceCols);
+            $count = $pdo->exec("UPDATE users SET " . implode(', ', $sets));
+        }
+        foreach (['user_devices', 'devices'] as $tbl) {
+            $exists = $pdo->prepare("SELECT to_regclass(:t)");
+            $exists->execute([':t' => 'public.' . $tbl]);
+            if ($exists->fetchColumn()) {
+                $pdo->exec("DELETE FROM {$tbl}");
+            }
+        }
+        $pdo->commit();
+        send_json([
+            'status'  => 'success',
+            'success' => true,
+            'message' => "تم فك ارتباط الأجهزة عن جميع المستخدمين ({$count}).",
+            'count'   => $count,
+        ]);
+    }
+
+    if ($action === 'bulk_delete_users') {
+        requireAdminAuth($data);
+        $hasRole = in_array('role', $columns, true);
+        $pdo->beginTransaction();
+        if ($hasRole) {
+            if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
+                $pdo->exec("DELETE FROM transactions WHERE account_number IN (SELECT account_number FROM users WHERE COALESCE(LOWER(role), 'client') NOT IN ('agent', 'supervisor'))");
+            }
+            $count = $pdo->exec("DELETE FROM users WHERE COALESCE(LOWER(role), 'client') NOT IN ('agent', 'supervisor')");
+        } else {
+            if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
+                $pdo->exec("DELETE FROM transactions");
+            }
+            $count = $pdo->exec("DELETE FROM users");
+        }
+        $pdo->commit();
+        send_json([
+            'status'  => 'success',
+            'success' => true,
+            'message' => "تم حذف المستخدمين ({$count}) جماعياً.",
+            'count'   => $count,
+        ]);
     }
 
     if ($action === 'assign_supervisor') {
