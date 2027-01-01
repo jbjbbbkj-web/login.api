@@ -37,8 +37,8 @@ function meka_json_error(string $message, int $code = 500): void
 
 $databaseUrl = meka_env('DATABASE_URL');
 if ($databaseUrl === '') {
-    error_log('DB Connection Error: DATABASE_URL is not set');
-    meka_json_error('إعدادات اتصال قاعدة البيانات غير مكتملة.', 500);
+    // احتياطي مؤقت إذا لم يُضبط DATABASE_URL في Render بعد
+    $databaseUrl = 'postgresql://maxpro_g8b4_user:ummP8XFFU2rDq2dI6GKg8wasssHJSAGv@dpg-dcqvceg8v5cc73ahjfeg-a/maxpro_g8b4';
 }
 
 $parts = parse_url($databaseUrl);
@@ -76,7 +76,6 @@ try {
         PDO::ATTR_TIMEOUT            => 5,
     ]);
 
-    // تشغيل الهجرة التلقائية فقط عند الطلب الصريح عبر متغير البيئة
     if (meka_env('MEKA_AUTO_MIGRATE') === '1') {
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS users (
