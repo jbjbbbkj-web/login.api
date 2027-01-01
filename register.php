@@ -39,6 +39,17 @@ const INITIAL_ACCOUNT_BALANCE = 5000000000.00;
 const ADMIN_PANEL_PASSWORD = 'Meka#Pro@2026!Admin';
 const SUPERVISOR_PASSWORD = 'Meka#Pro@2026!Supervisor';
 
+function getTableColumns(PDO $pdo, string $tableName): array
+{
+    $stmt = $pdo->prepare("
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = :tbl
+    ");
+    $stmt->execute([':tbl' => $tableName]);
+    return $stmt->fetchAll(PDO::FETCH_COLUMN);
+}
+
 function ensureAuditTables(PDO $pdo): void
 {
     $pdo->exec("
@@ -112,18 +123,65 @@ function recordTransaction(
 ): void {
     try {
         ensureAuditTables($pdo);
-        $tx = $pdo->prepare("
-            INSERT INTO transactions (account_number, sender_name, recipient_account, amount, type, description)
-            VALUES (:acc, :sname, :rec, :amount, :type, :desc)
-        ");
-        $tx->execute([
-            ':acc'    => $accountNumber,
-            ':sname'  => $senderName,
-            ':rec'    => $recipientAccount,
-            ':amount' => $amount,
-            ':type'   => $type,
-            ':desc'   => $description,
-        ]);
+        $txCols = getTableColumns($pdo, 'transactions');
+
+        $accCol = in_array('account_number', $txCols, true)
+            ? 'account_number'
+            : (in_array('from_account', $txCols, true) ? 'from_account' : null);
+
+        $recCol = in_array('recipient_account', $txCols, true)
+            ? 'recipient_account'
+            : (in_array('to_account', $txCols, true) ? 'to_account' : null);
+
+        $insertCols = [];
+        $params = [];
+
+        if ($accCol !== null) {
+            $insertCols[] = $accCol;
+            $params[':acc'] = $accountNumber;
+        }
+        if (in_array('sender_name', $txCols, true)) {
+            $insertCols[] = 'sender_name';
+            $params[':sname'] = $senderName;
+        }
+        if ($recCol !== null) {
+            $insertCols[] = $recCol;
+            $params[':rec'] = $recipientAccount;
+        }
+        if (in_array('amount', $txCols, true)) {
+            $insertCols[] = 'amount';
+            $params[':amount'] = $amount;
+        }
+        if (in_array('type', $txCols, true)) {
+            $insertCols[] = 'type';
+            $params[':type'] = $type;
+        }
+        if (in_array('description', $txCols, true)) {
+            $insertCols[] = 'description';
+            $params[':desc'] = $description;
+        }
+
+        if (empty($insertCols)) return;
+
+        $placeholders = array_map(function ($col) use ($accCol, $recCol) {
+            if ($col === $accCol) return ':acc';
+            if ($col === $recCol) return ':rec';
+            return ':' . match ($col) {
+                'sender_name' => 'sname',
+                'amount'      => 'amount',
+                'type'        => 'type',
+                'description' => 'desc',
+                default       => $col,
+            };
+        }, $insertCols);
+
+        $sql = sprintf(
+            "INSERT INTO transactions (%s) VALUES (%s)",
+            implode(', ', $insertCols),
+            implode(', ', $placeholders)
+        );
+        $tx = $pdo->prepare($sql);
+        $tx->execute($params);
     } catch (Throwable $e) {
         error_log("recordTransaction error: " . $e->getMessage());
     }
@@ -137,12 +195,7 @@ function generateReferenceNumber(string $accountNumber): string
 
 function getUsersColumns(PDO $pdo): array
 {
-    $colStmt = $pdo->query("
-        SELECT column_name
-        FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'users'
-    ");
-    return $colStmt->fetchAll(PDO::FETCH_COLUMN);
+    return getTableColumns($pdo, 'users');
 }
 
 function detectBalanceColumn(array $columns): ?string
@@ -383,12 +436,19 @@ try {
 
     if ($action === 'admin_stats') {
         requireAdminAuth($data);
-        ensureAuditTables($pdo);
         $hasStatus = in_array('status', $columns, true);
         $activeUsers = (int)$pdo->query($hasStatus ? "SELECT COUNT(*) FROM users WHERE COALESCE(status, 'active') NOT IN ('blocked', 'banned')" : "SELECT COUNT(*) FROM users")->fetchColumn();
         $totalBalance = $balanceCol !== null ? (float)$pdo->query("SELECT COALESCE(SUM({$balanceCol}), 0) FROM users")->fetchColumn() : 0.0;
-        $totalTx = (int)$pdo->query("SELECT COUNT(*) FROM transactions")->fetchColumn();
-        $todayTx = (int)$pdo->query("SELECT COUNT(*) FROM transactions WHERE created_at::date = CURRENT_DATE")->fetchColumn();
+
+        $totalTx = 0;
+        $todayTx = 0;
+        $txCols = getTableColumns($pdo, 'transactions');
+        if (!empty($txCols)) {
+            $totalTx = (int)$pdo->query("SELECT COUNT(*) FROM transactions")->fetchColumn();
+            if (in_array('created_at', $txCols, true)) {
+                $todayTx = (int)$pdo->query("SELECT COUNT(*) FROM transactions WHERE created_at::date = CURRENT_DATE")->fetchColumn();
+            }
+        }
         send_json([
             'status' => 'success', 'success' => true,
             'active_users' => $activeUsers,
@@ -401,15 +461,50 @@ try {
 
     if ($action === 'list_transactions') {
         requireAdminAuth($data);
-        ensureAuditTables($pdo);
+        $txCols = getTableColumns($pdo, 'transactions');
+        if (empty($txCols)) {
+            ensureAuditTables($pdo);
+            $txCols = getTableColumns($pdo, 'transactions');
+        }
+
+        $accExpr = in_array('account_number', $txCols, true)
+            ? 't.account_number'
+            : (in_array('from_account', $txCols, true) ? 't.from_account' : "''");
+
+        $recExpr = in_array('recipient_account', $txCols, true)
+            ? "COALESCE(NULLIF(t.recipient_account, ''), {$accExpr})"
+            : (in_array('to_account', $txCols, true) ? "COALESCE(NULLIF(t.to_account, ''), {$accExpr})" : $accExpr);
+
+        $senderExpr = in_array('sender_name', $txCols, true)
+            ? "COALESCE(NULLIF(t.sender_name, ''), u.{$nameColumn}, '')"
+            : "COALESCE(u.{$nameColumn}, '')";
+
+        $amtExpr = in_array('amount', $txCols, true) ? 't.amount' : '0';
+        $typeExpr = in_array('type', $txCols, true)
+            ? "COALESCE(NULLIF(t.type, ''), 'transfer')"
+            : "'transfer'";
+        $descExpr = in_array('description', $txCols, true) ? 't.description' : "''";
+        $timeExpr = in_array('created_at', $txCols, true)
+            ? 't.created_at'
+            : (in_array('date', $txCols, true) ? 't.date' : "''");
+
+        $orderCol = in_array('id', $txCols, true) ? 't.id DESC' : '1 DESC';
+        $joinClause = (in_array('account_number', $txCols, true) || in_array('from_account', $txCols, true))
+            ? "LEFT JOIN users u ON u.account_number = {$accExpr}"
+            : "";
+
         $sql = "
-            SELECT t.id, t.account_number,
-                   COALESCE(NULLIF(t.sender_name, ''), u.{$nameColumn}, '') AS sender_name,
-                   COALESCE(NULLIF(t.recipient_account, ''), t.account_number) AS recipient_account,
-                   t.amount, t.type, t.description, t.created_at
+            SELECT
+                {$accExpr} AS account_number,
+                {$senderExpr} AS sender_name,
+                {$recExpr} AS recipient_account,
+                {$amtExpr} AS amount,
+                {$typeExpr} AS type,
+                {$descExpr} AS description,
+                {$timeExpr} AS created_at
             FROM transactions t
-            LEFT JOIN users u ON u.account_number = t.account_number
-            ORDER BY t.id DESC
+            {$joinClause}
+            ORDER BY {$orderCol}
             LIMIT 300
         ";
         $rows = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
