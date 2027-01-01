@@ -300,9 +300,6 @@ try {
         if (!$user) {
             send_json(['status' => 'error', 'success' => false, 'message' => 'المستخدم غير موجود.'], 404);
         }
-        if (isAgentOrSupervisorRow($user)) {
-            send_json(['status' => 'error', 'success' => false, 'message' => 'لا يمكن تعديل أو حذف حساب الوكيل.'], 403);
-        }
         $pdo->beginTransaction();
         if ($pdo->query("SELECT to_regclass('public.transactions')")->fetchColumn()) {
             $delTx = $pdo->prepare("DELETE FROM transactions WHERE account_number = :acc");
@@ -329,7 +326,7 @@ try {
     }
 
     if ($action === 'ban' || $action === 'unban') {
-        requireAdminOrAgentAuth($pdo, $columns, $nameColumn, $balanceCol, $data);
+        $auth = requireAdminOrAgentAuth($pdo, $columns, $nameColumn, $balanceCol, $data);
         if (!in_array('status', $columns, true)) {
             send_json(['status' => 'error', 'success' => false, 'message' => 'عمود status غير موجود في جدول users.'], 400);
         }
@@ -338,7 +335,7 @@ try {
         if (!$user) {
             send_json(['status' => 'error', 'success' => false, 'message' => 'المستخدم غير موجود.'], 404);
         }
-        if (isAgentOrSupervisorRow($user)) {
+        if ($auth['mode'] === 'agent' && isAgentOrSupervisorRow($user)) {
             send_json(['status' => 'error', 'success' => false, 'message' => 'لا يمكن تعديل بيانات الوكيل.'], 403);
         }
         $newStatus = $action === 'ban' ? 'banned' : 'active';
@@ -406,9 +403,9 @@ try {
             $pdo->rollBack();
             send_json(['status' => 'error', 'success' => false, 'message' => 'رقم الحساب غير موجود.'], 404);
         }
-        if (isAgentOrSupervisorRow($user)) {
+        if ($auth['mode'] === 'agent' && isAgentOrSupervisorRow($user)) {
             $pdo->rollBack();
-            send_json(['status' => 'error', 'success' => false, 'message' => $action === 'deposit' ? 'لا يمكن شحن حساب الوكيل.' : 'لا يمكن تعديل رصيد حساب الوكيل.'], 403);
+            send_json(['status' => 'error', 'success' => false, 'message' => 'لا يمكن تعديل بيانات الوكيل.'], 403);
         }
         if (isset($user['status']) && in_array(strtolower((string)$user['status']), ['blocked', 'banned'], true)) {
             $pdo->rollBack();
