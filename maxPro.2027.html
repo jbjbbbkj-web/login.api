@@ -540,7 +540,10 @@
       const rawText = await res.text();
       let data = {};
       try {
-        data = JSON.parse(rawText);
+        const start = rawText.indexOf('{');
+        const end = rawText.lastIndexOf('}');
+        const cleanJson = (start !== -1 && end !== -1) ? rawText.slice(start, end + 1) : rawText;
+        data = JSON.parse(cleanJson);
       } catch (_) {
         throw new Error(`رد غير صالح من السيرفر (${res.status}): ${rawText.slice(0, 80)}`);
       }
