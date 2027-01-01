@@ -304,7 +304,6 @@
 </head>
 <body>
 
-  <!-- واجهة تسجيل الدخول: بوابة الوكلاء / دخول -->
   <div class="page active" id="loginView">
     <div class="login-wrap">
       <div class="term-frame login-card">
@@ -328,7 +327,6 @@
     </div>
   </div>
 
-  <!-- الشاشة الرئيسية لبوابة الوكلاء -->
   <div class="page" id="agentView">
     <header class="hud-header">
       <div class="hud-left">
@@ -372,7 +370,6 @@
     </div>
   </div>
 
-  <!-- نافذة تفاصيل المستخدم بعد البحث -->
   <div class="modal-backdrop" id="detailsModal">
     <div class="details-frame">
       <div class="details-top">
@@ -416,7 +413,6 @@
     </div>
   </div>
 
-  <!-- نافذة المبالغ -->
   <div class="modal-backdrop" id="opModal">
     <div class="term-frame" style="max-width:420px;">
       <div class="term-bar">
@@ -436,7 +432,6 @@
     </div>
   </div>
 
-  <!-- نافذة إنشاء حساب -->
   <div class="modal-backdrop" id="createModal">
     <div class="term-frame" style="max-width:420px;">
       <div class="term-bar">
@@ -467,6 +462,7 @@
     let currentEdition = 'ماكس 2025';
     let opsCount = 0;
     let loadedAccount = '';
+    let loadedIsBanned = false;
     let currentOp = 'deposit';
 
     const getDeviceId = () => {
@@ -495,6 +491,23 @@
       document.querySelectorAll('.agent-lockable').forEach(el => el.disabled = locked);
     }
 
+    function syncStatusButton() {
+      const btn = document.getElementById('deckDeactivateBtn');
+      if (loadedIsBanned) {
+        btn.textContent = 'تفعيل ✅';
+        btn.style.background = '#0b2614';
+        btn.style.color = '#4ade80';
+        btn.style.borderColor = '#28ff3a';
+        btn.style.boxShadow = '0 0 14px rgba(40,255,58,0.45)';
+      } else {
+        btn.textContent = 'تعطيل ✖️';
+        btn.style.background = '#07090b';
+        btn.style.color = '#ff4d4d';
+        btn.style.borderColor = '#ff2a2a';
+        btn.style.boxShadow = '0 0 14px rgba(255,42,42,0.45)';
+      }
+    }
+
     function renderRecent() {
       const wrap = document.getElementById('recentList');
       let list = [];
@@ -516,7 +529,11 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ ...payload, agent_account: currentAgentAccount })
+        body: JSON.stringify({
+          ...payload,
+          agent_account: currentAgentAccount,
+          client_mode: 'agent'
+        })
       });
       const raw = await res.text();
       const s = raw.indexOf('{'), e = raw.lastIndexOf('}');
@@ -572,14 +589,15 @@
       try {
         const data = await apiCall({ action: 'search', query: q });
         loadedAccount = data.account_number;
+        loadedIsBanned = data.user_status === 'banned';
         pushRecent(data.account_number);
-        const banned = data.user_status === 'banned';
         document.getElementById('detName').textContent = data.username || '-';
         document.getElementById('detAccount').textContent = data.account_number;
         document.getElementById('detBalance').textContent = `${fmt(data.balance)} ج.س`;
         const stEl = document.getElementById('detStatus');
-        stEl.textContent = banned ? '✕ محظور' : '✓ نشط';
-        stEl.className = `info-val ${banned ? 'status-banned' : 'status-active'}`;
+        stEl.textContent = loadedIsBanned ? '✕ محظور' : '✓ نشط';
+        stEl.className = `info-val ${loadedIsBanned ? 'status-banned' : 'status-active'}`;
+        syncStatusButton();
         document.getElementById('editUsernameInput').value = data.username || '';
         document.getElementById('editPasswordInput').value = '';
         document.getElementById('editBox').classList.remove('open');
@@ -617,10 +635,13 @@
 
     document.getElementById('deckDeactivateBtn').onclick = async () => {
       const msg = document.getElementById('detailsMsg');
+      msg.className = 'msg';
+      const nextAction = loadedIsBanned ? 'unban' : 'ban';
       try {
-        const res = await apiCall({ action: 'ban', account_number: loadedAccount });
+        const res = await apiCall({ action: nextAction, account_number: loadedAccount });
         opsCount++; saveSession(); syncHud();
-        msg.className = 'msg ok'; msg.textContent = res.message || 'تم التعطيل ✅';
+        msg.className = 'msg ok';
+        msg.textContent = res.message || (loadedIsBanned ? 'تم التفعيل ✅' : 'تم التعطيل ✅');
         runLookup(loadedAccount);
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
     };
