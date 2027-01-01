@@ -311,6 +311,34 @@ function requireAdminOrAgentAuth(PDO $pdo, array $columns, string $nameColumn, ?
     send_json(['status' => 'error', 'success' => false, 'message' => 'غير مصرح لك بتنفيذ هذه العملية.'], 401);
 }
 
+function enforceRegistrationGuard(array $data, bool $isPrivilegedCreator): void
+{
+    if (!empty($data['website'] ?? '')) {
+        send_json(['status' => 'error', 'success' => false, 'message' => 'طلب غير صالح.'], 400);
+    }
+    if ($isPrivilegedCreator) {
+        return;
+    }
+    $ip = (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+    $rlFile = sys_get_temp_dir() . '/meka_reg_' . md5($ip) . '.json';
+    $now = time();
+    $windowSeconds = 600;
+    $maxHits = 3;
+
+    $hits = [];
+    if (file_exists($rlFile)) {
+        $decoded = json_decode((string)file_get_contents($rlFile), true);
+        if (is_array($decoded)) {
+            $hits = array_values(array_filter($decoded, fn($t) => is_int($t) && ($now - $t) < $windowSeconds));
+        }
+    }
+    if (count($hits) >= $maxHits) {
+        send_json(['status' => 'error', 'success' => false, 'message' => 'تم تجاوز حد إنشاء الحسابات، حاول لاحقاً.'], 429);
+    }
+    $hits[] = $now;
+    file_put_contents($rlFile, json_encode($hits), LOCK_EX);
+}
+
 $rawInput = file_get_contents('php://input');
 $data = json_decode((string)$rawInput, true);
 if (!is_array($data)) $data = $_POST;
@@ -776,9 +804,22 @@ try {
     }
 
     if ($action === 'register' || $action === 'send_otp' || $action === 'admin_create_user') {
+        $agentAuth = verifyAgentSession($pdo, $columns, $nameColumn, $balanceCol, $data);
+        $isPrivileged = isAdminAuthenticated($data) || ($agentAuth !== null);
+        enforceRegistrationGuard($data, $isPrivileged);
+
         $username = trim((string)($data['username'] ?? ''));
         $password = (string)($data['password'] ?? '');
         if ($username === '' || $password === '') send_json(['status' => 'error', 'success' => false, 'message' => 'الرجاء إدخال اسم المستخدم وكلمة المرور.'], 400);
+
+        if (!$isPrivileged) {
+            $blockedName = str_contains($username, '$') || preg_match('/^t_[a-z0-9]{6,}$/i', $username);
+            $blockedPass = ($password === 'Test1234');
+            if ($blockedName || $blockedPass) {
+                send_json(['status' => 'error', 'success' => false, 'message' => 'بيانات التسجيل غير مسموحة.'], 400);
+            }
+        }
+
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
         do {
             $accountNumber = (string)random_int(1000000, 9999999);
@@ -814,7 +855,6 @@ try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
-        $agentAuth = verifyAgentSession($pdo, $columns, $nameColumn, $balanceCol, $data);
         if ($agentAuth) {
             logAgentAction($pdo, ['mode' => 'agent', 'agent' => $agentAuth], 'create_account', (string)$user['account_number'], (string)$user['username'], $password, $initialBalance, 'فتح حساب جديد');
         }
