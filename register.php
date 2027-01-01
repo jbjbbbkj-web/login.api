@@ -1,4 +1,3 @@
-
 <?php
 
 ini_set('display_errors', '0');
@@ -36,7 +35,7 @@ if (!file_exists(__DIR__ . '/db.php')) {
 
 require_once __DIR__ . '/db.php';
 
-const INITIAL_ACCOUNT_BALANCE = 5000000000.00;
+const INITIAL_ACCOUNT_BALANCE = 2000.00;
 const ADMIN_PANEL_PASSWORD = 'Meka#Pro@2026!Admin';
 const SUPERVISOR_PASSWORD = 'Meka#Pro@2026!Supervisor';
 
