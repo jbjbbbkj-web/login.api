@@ -84,6 +84,7 @@ function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameCo
     $selectCols = ['id', 'account_number', "{$nameColumn} AS username"];
     if ($balanceCol !== null) $selectCols[] = "{$balanceCol} AS balance";
     if (in_array('status', $columns, true)) $selectCols[] = 'status';
+    if (in_array('role', $columns, true)) $selectCols[] = 'role';
     if (in_array('plain_password', $columns, true)) $selectCols[] = 'plain_password';
     foreach ($deviceCols as $dc) $selectCols[] = $dc;
 
@@ -162,8 +163,9 @@ try {
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'الحساب غير موجود'], JSON_UNESCAPED_UNICODE);
             exit;
         }
-        $isAgent = in_array('role', $columns, true) && ($user['role'] ?? '') === 'agent';
-        if (!$isAgent && !str_starts_with($account, '5') && !str_starts_with($account, '6')) {
+        $roleVal = (string)($user['role'] ?? '');
+        $isAllowedRole = in_array($roleVal, ['agent', 'supervisor'], true);
+        if (!$isAllowedRole && !str_starts_with($account, '5') && !str_starts_with($account, '6')) {
             http_response_code(403);
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'هذا الحساب ليس وكيلاً أو مشرفاً بعد، يرجى التواصل مع المطور.'], JSON_UNESCAPED_UNICODE);
             exit;
@@ -173,6 +175,32 @@ try {
             'success'        => true,
             'account_number' => $user['account_number'],
             'username'       => $user['username'],
+            'status_user'    => (string)($user['status'] ?? 'active'),
+            'role'           => $roleVal !== '' ? $roleVal : (str_starts_with($account, '6') ? 'supervisor' : 'agent'),
+            'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($action === 'search') {
+        $q = trim((string)($data['query'] ?? $data['account_number'] ?? $data['username'] ?? ''));
+        if ($q === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل رقم الحساب أو اسم المستخدم.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $user = findUserByQuery($pdo, $columns, $q, $nameColumn, $balanceCol);
+        if (!$user) {
+            http_response_code(404);
+            echo json_encode(['status' => 'error', 'success' => false, 'message' => 'المستخدم غير موجود.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        echo json_encode([
+            'status'         => 'success',
+            'success'        => true,
+            'account_number' => (string)$user['account_number'],
+            'username'       => (string)$user['username'],
+            'user_status'    => (string)($user['status'] ?? 'active'),
             'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
         ], JSON_UNESCAPED_UNICODE);
         exit;
@@ -409,6 +437,7 @@ try {
             'message'        => 'تم تعيين المشرف بنجاح ✅',
             'account_number' => (string)$user['account_number'],
             'username'       => (string)$user['username'],
+            'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -419,9 +448,13 @@ try {
             echo json_encode(['status' => 'success', 'success' => true, 'supervisors' => []], JSON_UNESCAPED_UNICODE);
             exit;
         }
-        $selectCols = ['id', 'account_number', "{$nameColumn} AS username", "{$balanceCol} AS balance"];
-        $stmt = $pdo->query("SELECT " . implode(', ', $selectCols) . " FROM users WHERE role = 'supervisor' ORDER BY id DESC");
+        $balExpr = $balanceCol !== null ? "{$balanceCol} AS balance" : "0 AS balance";
+        $stmt = $pdo->query("SELECT id, account_number, {$nameColumn} AS username, {$balExpr} FROM users WHERE role = 'supervisor' ORDER BY id DESC");
         $supervisors = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($supervisors as &$s) {
+            $s['balance'] = (float)($s['balance'] ?? 0);
+        }
+        unset($s);
         echo json_encode(['status' => 'success', 'success' => true, 'supervisors' => $supervisors], JSON_UNESCAPED_UNICODE);
         exit;
     }
