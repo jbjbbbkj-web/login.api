@@ -262,6 +262,43 @@
       background: transparent; color: #bbf7d0;
       font-weight: 700; cursor: pointer; margin-top: 8px;
     }
+
+    /* ===== بطاقة تهنئة إنشاء الحساب ===== */
+    .congrats-card {
+      width: 100%; max-width: 410px;
+      background: #000; border: 2px solid #22c55e;
+      border-radius: 24px; padding: 24px 18px 20px;
+      text-align: center; box-shadow: 0 0 28px rgba(34, 197, 94, 0.4);
+    }
+    .congrats-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #22c55e; color: #000;
+      font-size: 1.15rem; font-weight: 800;
+      padding: 8px 18px; border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .congrats-heading {
+      font-size: 1.35rem; font-weight: 800;
+      color: #22ff2a; margin: 0 0 14px;
+    }
+    .congrats-box {
+      border: 1.5px solid rgba(34, 197, 94, 0.7);
+      border-radius: 18px; padding: 18px 14px;
+      margin-bottom: 18px;
+    }
+    .congrats-row {
+      font-size: 1.05rem; font-weight: 800;
+      color: #e5e7eb; margin-bottom: 10px;
+    }
+    .congrats-row span { color: #22ff2a; direction: ltr; display: inline-block; }
+    .congrats-note { font-size: 0.88rem; color: #cbd5e1; margin: 10px 0; line-height: 1.6; }
+    .congrats-balance { font-size: 1rem; font-weight: 800; color: #86efac; margin-top: 8px; line-height: 1.6; }
+    .congrats-btn {
+      width: 100%; height: 54px; border: none;
+      border-radius: 14px; background: #22ff2a;
+      color: #052e0b; font-size: 1.05rem; font-weight: 800;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -481,6 +518,21 @@
     </div>
   </div>
 
+  <!-- ===== بطاقة تهنئة إنشاء الحساب ===== -->
+  <div class="modal-backdrop" id="congratsModal">
+    <div class="congrats-card">
+      <div class="congrats-badge">✓ تهانينا !</div>
+      <h2 class="congrats-heading">تم إنشاء حسابك بنجاح !</h2>
+      <div class="congrats-box">
+        <div class="congrats-row">رقم حسابك : <span id="congratsAccount">-</span></div>
+        <div class="congrats-row">كلمة المرور : <span id="congratsPassword">-</span></div>
+        <p class="congrats-note">يرجى حفظ هذه البيانات جيدًا لأنها معلومات الدخول الخاصة بك.</p>
+        <div class="congrats-balance" id="congratsBalance">تم إضافة 5000000000 جنيه كرصيد مبدئي لحسابك.</div>
+      </div>
+      <button type="button" class="congrats-btn" id="congratsHomeBtn">الذهاب إلى الصفحة الرئيسية</button>
+    </div>
+  </div>
+
   <script>
     const API_URL = 'register.php';
     const SAVED_AGENT_KEY = 'meka_saved_agent_account';
@@ -522,6 +574,26 @@
         btn.disabled = locked;
       });
     }
+
+    function showCongratsCard(data) {
+      document.getElementById('congratsAccount').textContent = data.account_number || '-';
+      document.getElementById('congratsPassword').textContent = data.password || '-';
+      const bal = Number(data.balance ?? 5000000000);
+      document.getElementById('congratsBalance').textContent =
+        `تم إضافة ${bal.toLocaleString('en-US', { maximumFractionDigits: 0 })} جنيه كرصيد مبدئي لحسابك.`;
+      document.getElementById('congratsModal').classList.add('open');
+    }
+
+    document.getElementById('congratsHomeBtn').addEventListener('click', () => {
+      document.getElementById('congratsModal').classList.remove('open');
+      if (currentSessionRole === 'admin') {
+        showAdmin();
+      } else if (currentSessionRole === 'agent') {
+        showAgent();
+      } else {
+        showLogin();
+      }
+    });
 
     async function apiCall(payload) {
       const body = { ...payload };
@@ -760,10 +832,10 @@
       }
       try {
         const data = await apiCall({ action: 'admin_create_user', username: u, password: p });
-        msg.className = 'msg success';
-        msg.textContent = `تم إنشاء الحساب (${data.account_number}) ✅`;
         document.getElementById('adminNewUsername').value = '';
         document.getElementById('adminNewPassword').value = '';
+        closeDrawer();
+        showCongratsCard(data);
         await Promise.all([loadAdminStats(), loadUsers()]);
       } catch (e) {
         msg.className = 'msg error';
@@ -933,8 +1005,8 @@
       if (!u || !p) { createAccountMsg.className = 'msg error'; createAccountMsg.textContent = 'أدخل اسم المستخدم وكلمة المرور'; return; }
       try {
         const data = await apiCall({ action: 'register', username: u, password: p });
-        createAccountMsg.className = 'msg success';
-        createAccountMsg.textContent = `تم إنشاء الحساب (${data.account_number}) بنجاح ✅`;
+        createAccountModal.classList.remove('open');
+        showCongratsCard(data);
       } catch (e) {
         createAccountMsg.className = 'msg error';
         createAccountMsg.textContent = e.message;
