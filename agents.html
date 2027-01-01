@@ -210,27 +210,6 @@
     }
     .neon-cta:disabled { opacity: 0.35; cursor: not-allowed; }
 
-    .recent-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 18px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid rgba(40, 255, 58, 0.35);
-      color: rgba(93, 255, 109, 0.8);
-      font-size: 0.86rem;
-      font-weight: 800;
-    }
-    .recent-list { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
-    .recent-chip {
-      padding: 4px 10px;
-      border: 1px solid rgba(40, 255, 58, 0.45);
-      background: rgba(40, 255, 58, 0.08);
-      color: var(--neon-bright);
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -268,15 +247,81 @@
     .info-lbl { color: rgba(186, 230, 253, 0.9); font-size: 0.92rem; }
     .status-active { color: #4ade80; }
     .status-banned { color: #f87171; }
-    .transfers-title { margin: 12px 0 6px; text-align: right; font-size: 0.9rem; font-weight: 800; color: var(--cyan); }
+
+    .transfers-title { margin: 12px 0 6px; text-align: right; font-size: 0.92rem; font-weight: 800; color: var(--neon); }
     .transfers-box {
-      padding: 12px;
-      border: 1.5px solid rgba(40, 255, 58, 0.55);
-      background: rgba(2, 12, 6, 0.85);
-      text-align: center;
-      color: rgba(148, 163, 184, 0.9);
-      font-size: 0.88rem;
+      padding: 10px 12px;
+      border: 1.5px solid rgba(40, 255, 58, 0.65);
+      background: rgba(2, 12, 6, 0.88);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
+    .tx-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 4px;
+      border-bottom: 1px dashed rgba(40, 255, 58, 0.22);
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+    .tx-row:last-child { border-bottom: none; }
+    .tx-amt { color: #4ade80; font-family: "Share Tech Mono", "Tajawal", monospace; direction: ltr; }
+    .tx-time { color: rgba(148, 163, 184, 0.85); font-family: "Share Tech Mono", monospace; font-size: 0.8rem; direction: ltr; }
+
+    /* بطاقة تم إنشاء الحساب */
+    .created-badge {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 10px;
+      border-radius: 10px;
+      background: #84cc16;
+      color: #091403;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 900;
+      box-shadow: 0 0 18px rgba(132, 204, 22, 0.6);
+    }
+    .created-heading {
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: var(--neon);
+      margin-bottom: 14px;
+    }
+    .created-box {
+      border: 1.5px solid rgba(40, 255, 58, 0.72);
+      background: rgba(2, 14, 6, 0.88);
+      padding: 12px 14px;
+    }
+    .created-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 4px;
+      border-bottom: 1px solid rgba(40, 255, 58, 0.24);
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    .created-row:last-child { border-bottom: none; }
+    .done-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      border: 2px solid #9eff8a;
+      border-radius: 4px;
+      background: #39ff14;
+      color: #061805;
+      font-family: "Tajawal", "Cairo", sans-serif;
+      font-size: 1.08rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(57, 255, 20, 0.5);
+    }
+
     .action-deck { margin-top: 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .deck-btn {
       padding: 13px 10px;
@@ -355,15 +400,6 @@
           </div>
 
           <button type="button" class="neon-cta agent-lockable" id="openCreateBtn">إنشاء حساب جديد +</button>
-
-          <div class="recent-head">
-            <span>سجل البحث</span>
-            <span>النشاط الأخير</span>
-          </div>
-          <div class="recent-list" id="recentList">
-            <span style="color:rgba(93,255,109,0.45);font-size:0.84rem;">لا يوجد سجل</span>
-          </div>
-
           <div class="msg" id="lookupMsg"></div>
         </div>
       </div>
@@ -395,7 +431,9 @@
       </div>
 
       <div class="transfers-title">آخر التحويلات</div>
-      <div class="transfers-box" id="detTransfers">لا يوجد سجل تحويلات</div>
+      <div class="transfers-box" id="detTransfers">
+        <div style="text-align:center;color:rgba(148,163,184,0.9);font-size:0.88rem;">لا يوجد سجل تحويلات</div>
+      </div>
 
       <div class="action-deck">
         <button type="button" class="deck-btn deck-edit" id="deckEditBtn">تعديل ✏️</button>
@@ -451,11 +489,36 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="createdModal">
+    <div class="details-frame">
+      <div class="created-badge">✓</div>
+      <div class="created-heading">تم إنشاء الحساب!</div>
+      <div class="created-box">
+        <div class="created-row">
+          <span class="info-val" id="crtAccount">-</span>
+          <span class="info-lbl">رقم الحساب:</span>
+        </div>
+        <div class="created-row">
+          <span class="info-val" id="crtName">-</span>
+          <span class="info-lbl">الاسم:</span>
+        </div>
+        <div class="created-row">
+          <span class="info-val" id="crtPassword">-</span>
+          <span class="info-lbl">كلمة المرور:</span>
+        </div>
+        <div class="created-row">
+          <span class="info-val" id="crtBalance">0 ج.س</span>
+          <span class="info-lbl">الرصيد المبدئي:</span>
+        </div>
+      </div>
+      <button type="button" class="done-btn" id="createdDoneBtn">تم ⚡</button>
+    </div>
+  </div>
+
   <script>
     const API_URL = 'register.php';
     const SESSION_KEY = 'meka_agent_session_v1';
     const DEVICE_KEY = 'meka_device_id';
-    const RECENT_KEY = 'meka_agent_recent_searches';
 
     let currentAgentAccount = '';
     let currentAgentBalance = 0;
@@ -508,20 +571,21 @@
       }
     }
 
-    function renderRecent() {
-      const wrap = document.getElementById('recentList');
-      let list = [];
-      try { list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (_) {}
-      wrap.innerHTML = list.length
-        ? list.map(acc => `<button type="button" class="recent-chip" data-recent="${acc}">${acc}</button>`).join('')
-        : '<span style="color:rgba(93,255,109,0.45);font-size:0.84rem;">لا يوجد سجل</span>';
-    }
-    function pushRecent(acc) {
-      let list = [];
-      try { list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (_) {}
-      list = [acc, ...list.filter(x => x !== acc)].slice(0, 6);
-      localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-      renderRecent();
+    function renderTransfers(list) {
+      const box = document.getElementById('detTransfers');
+      if (!Array.isArray(list) || !list.length) {
+        box.innerHTML = '<div style="text-align:center;color:rgba(148,163,184,0.9);font-size:0.88rem;">لا يوجد سجل تحويلات</div>';
+        return;
+      }
+      box.innerHTML = list.slice(0, 5).map(tx => {
+        const dt = String(tx.created_at || '').replace('T', ' ').slice(0, 16);
+        return `
+          <div class="tx-row">
+            <span class="tx-amt">${fmt(tx.amount)} ج.س</span>
+            <span class="tx-time">${dt}</span>
+          </div>
+        `;
+      }).join('');
     }
 
     async function apiCall(payload) {
@@ -541,8 +605,6 @@
       if (!res.ok || data.success === false || data.status === 'error') throw new Error(data.message || 'فشل الطلب');
       return data;
     }
-
-    renderRecent();
 
     async function doLogin(accFromSession = '', editionFromSession = '', silent = false) {
       const edition = (editionFromSession || document.getElementById('editionNameInput').value.trim() || 'ماكس 2025');
@@ -590,7 +652,6 @@
         const data = await apiCall({ action: 'search', query: q });
         loadedAccount = data.account_number;
         loadedIsBanned = data.user_status === 'banned';
-        pushRecent(data.account_number);
         document.getElementById('detName').textContent = data.username || '-';
         document.getElementById('detAccount').textContent = data.account_number;
         document.getElementById('detBalance').textContent = `${fmt(data.balance)} ج.س`;
@@ -602,18 +663,18 @@
         document.getElementById('editPasswordInput').value = '';
         document.getElementById('editBox').classList.remove('open');
         document.getElementById('detailsMsg').className = 'msg';
+        renderTransfers([]);
         document.getElementById('detailsModal').classList.add('open');
+
+        try {
+          const txRes = await apiCall({ action: 'user_transfers', account_number: data.account_number });
+          renderTransfers(txRes.transfers || []);
+        } catch (_) {}
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
     }
 
     document.getElementById('lookupBtn').onclick = () => runLookup(document.getElementById('lookupAccountInput').value.trim());
     document.getElementById('lookupAccountInput').onkeydown = e => { if (e.key === 'Enter') runLookup(e.target.value.trim()); };
-    document.getElementById('recentList').onclick = e => {
-      const chip = e.target.closest('[data-recent]');
-      if (!chip) return;
-      document.getElementById('lookupAccountInput').value = chip.dataset.recent;
-      runLookup(chip.dataset.recent);
-    };
 
     document.getElementById('closeDetailsBtn').onclick = () => document.getElementById('detailsModal').classList.remove('open');
     document.getElementById('deckEditBtn').onclick = () => document.getElementById('editBox').classList.toggle('open');
@@ -687,9 +748,15 @@
       try {
         const res = await apiCall({ action: 'register', username: u, password: p });
         opsCount++; saveSession(); syncHud();
-        msg.className = 'msg ok'; msg.textContent = `تم الإنشاء ✅ الحساب: ${res.account_number} | الرمز: ${res.password}`;
+        document.getElementById('createModal').classList.remove('open');
+        document.getElementById('crtAccount').textContent = res.account_number || '-';
+        document.getElementById('crtName').textContent = res.username || u;
+        document.getElementById('crtPassword').textContent = res.password || p;
+        document.getElementById('crtBalance').textContent = `${fmt(res.balance)} ج.س`;
+        document.getElementById('createdModal').classList.add('open');
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
     };
+    document.getElementById('createdDoneBtn').onclick = () => document.getElementById('createdModal').classList.remove('open');
 
     document.getElementById('logoutBtn').onclick = () => {
       localStorage.removeItem(SESSION_KEY);
