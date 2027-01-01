@@ -1,3 +1,4 @@
+
 <?php
 
 ini_set('display_errors', '0');
@@ -319,7 +320,7 @@ $allowedActions = [
     'register','admin_create_user','send_otp','admin_login','admin_logout',
     'admin_stats','list_users','delete_user','update_user','deposit','withdraw','search',
     'ban','unban','unbind_device','assign_supervisor','list_supervisors','agent_report',
-    'list_transactions','agent_login',
+    'list_transactions','user_transfers','agent_login',
     'bulk_deposit','bulk_ban','bulk_unban','bulk_reset_balance','bulk_unbind_device','bulk_delete_users',
     'get_free_mode','toggle_free_mode'
 ];
@@ -411,6 +412,47 @@ try {
             'balance' => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
             'free_mode' => getFreeMode($pdo),
         ]);
+    }
+
+    if ($action === 'user_transfers') {
+        requireAdminOrAgentAuth($pdo, $columns, $nameColumn, $balanceCol, $data);
+        $acc = trim((string)($data['account_number'] ?? ''));
+        if ($acc === '') send_json(['status' => 'error', 'success' => false, 'message' => 'رقم الحساب مطلوب.'], 400);
+
+        $txCols = getTableColumns($pdo, 'transactions');
+        if (empty($txCols)) {
+            send_json(['status' => 'success', 'success' => true, 'transfers' => []]);
+        }
+
+        $accCol = in_array('account_number', $txCols, true)
+            ? 'account_number'
+            : (in_array('from_account', $txCols, true) ? 'from_account' : null);
+        $recCol = in_array('recipient_account', $txCols, true)
+            ? 'recipient_account'
+            : (in_array('to_account', $txCols, true) ? 'to_account' : null);
+        $amtExpr = in_array('amount', $txCols, true) ? 'amount' : '0';
+        $timeExpr = in_array('created_at', $txCols, true)
+            ? 'created_at'
+            : (in_array('date', $txCols, true) ? 'date' : "''");
+        $orderCol = in_array('id', $txCols, true) ? 'id DESC' : '1 DESC';
+
+        $conds = [];
+        $params = [];
+        if ($accCol !== null) { $conds[] = "{$accCol} = :acc"; $params[':acc'] = $acc; }
+        if ($recCol !== null) { $conds[] = "{$recCol} = :rec"; $params[':rec'] = $acc; }
+        if (empty($conds)) {
+            send_json(['status' => 'success', 'success' => true, 'transfers' => []]);
+        }
+
+        $sql = "SELECT {$amtExpr} AS amount, {$timeExpr} AS created_at
+                FROM transactions
+                WHERE " . implode(' OR ', $conds) . "
+                ORDER BY {$orderCol}
+                LIMIT 5";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        send_json(['status' => 'success', 'success' => true, 'transfers' => $rows]);
     }
 
     if ($action === 'update_user') {
