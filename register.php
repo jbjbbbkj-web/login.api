@@ -264,6 +264,7 @@ function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameCo
 
 function isAdminAuthenticated(array $data): bool
 {
+    if (($data['client_mode'] ?? '') === 'agent') return false;
     if (!empty($_SESSION['meka_admin_auth']) && $_SESSION['meka_admin_auth'] === true) return true;
     $pass = trim((string)($data['admin_password'] ?? ''));
     if ($pass !== '' && hash_equals(ADMIN_PANEL_PASSWORD, $pass)) {
@@ -293,6 +294,13 @@ function verifyAgentSession(PDO $pdo, array $columns, string $nameColumn, ?strin
 
 function requireAdminOrAgentAuth(PDO $pdo, array $columns, string $nameColumn, ?string $balanceCol, array $data): array
 {
+    if (($data['client_mode'] ?? '') === 'agent') {
+        $agent = verifyAgentSession($pdo, $columns, $nameColumn, $balanceCol, $data);
+        if ($agent !== null) {
+            return ['mode' => 'agent', 'agent' => $agent];
+        }
+        send_json(['status' => 'error', 'success' => false, 'message' => 'جلسة الوكيل غير صالحة.'], 401);
+    }
     if (isAdminAuthenticated($data)) {
         return ['mode' => 'admin', 'agent' => null];
     }
@@ -658,7 +666,8 @@ try {
                     send_json(['status' => 'error', 'success' => false, 'message' => 'رصيدك غير كافٍ.'], 400);
                 }
                 $agentBalanceAfter = round($agentBal - $amount, 2);
-                $pdo->prepare("UPDATE users SET {$balanceCol} = :bal WHERE id = :id")->execute([':bal' => $agentBalanceAfter, ':id' => $agentId]);
+                $updAgent = $pdo->prepare("UPDATE users SET {$balanceCol} = :bal WHERE id = :id");
+                $updAgent->execute([':bal' => $agentBalanceAfter, ':id' => $agentId]);
             } else {
                 $agentBalanceAfter = $agentBal;
             }
