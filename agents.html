@@ -45,7 +45,6 @@
     .page { display: none; min-height: 100vh; flex-direction: column; }
     .page.active { display: flex; }
 
-    /* إطار الطرفية المطابق للصورة */
     .term-frame {
       background: var(--panel);
       border: 2px solid var(--border);
@@ -70,14 +69,7 @@
     }
     .term-body { padding: 16px; }
 
-    /* واجهة الدخول بنفس الطابع */
-    .login-wrap {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
+    .login-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 18px; }
     .login-box { width: 100%; max-width: 460px; }
     .term-input {
       width: 100%;
@@ -110,10 +102,8 @@
       justify-content: center;
       gap: 8px;
     }
-    .neon-cta:hover { filter: brightness(1.08); }
     .neon-cta:disabled { opacity: 0.38; cursor: not-allowed; }
 
-    /* شريط علوي للبوابة */
     .top-bar {
       display: flex;
       align-items: center;
@@ -150,25 +140,65 @@
       gap: 14px;
     }
 
-    .stats-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
+    .stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     @media (max-width: 640px) { .stats-strip { grid-template-columns: 1fr; } }
-    .stat-cell {
-      padding: 12px 14px;
-      border: 1px solid rgba(40, 255, 58, 0.45);
-      background: rgba(2, 12, 6, 0.85);
-    }
+    .stat-cell { padding: 12px 14px; border: 1px solid rgba(40, 255, 58, 0.45); background: rgba(2, 12, 6, 0.85); }
     .stat-lbl { font-size: 0.78rem; color: rgba(93, 255, 109, 0.72); }
     .stat-val { font-size: 1.25rem; font-weight: 800; color: var(--neon); margin-top: 2px; direction: ltr; text-align: right; }
 
-    .ops-grid {
+    /* شبكة الأزرار الـ 4 المطابقة للصورة باللغة العربية */
+    .action-deck {
+      padding: 12px;
+      background-color: #050b0e;
+      background-image: radial-gradient(rgba(56, 189, 248, 0.22) 1.35px, transparent 1.35px);
+      background-size: 16px 16px;
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
     }
+    .deck-btn {
+      padding: 14px 12px;
+      font-family: "Tajawal", "Cairo", sans-serif;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 3px;
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .deck-btn:active { transform: scale(0.98); }
+    .deck-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .deck-edit {
+      background: #f5f7f8;
+      color: #0b1116;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.25);
+    }
+    .deck-charge {
+      background: #39ff14;
+      color: #061805;
+      border: 2px solid #9eff8a;
+      box-shadow: 0 0 18px rgba(57, 255, 20, 0.55);
+    }
+    .deck-deactivate {
+      background: #07090b;
+      color: #ff4d4d;
+      border: 2px solid #ff2a2a;
+      box-shadow: 0 0 16px rgba(255, 42, 42, 0.55), inset 0 0 10px rgba(255, 42, 42, 0.22);
+    }
+    .deck-recall {
+      background: #ff9900;
+      color: #160c00;
+      border: 2px solid #ffc25c;
+      box-shadow: 0 0 18px rgba(255, 153, 0, 0.55);
+    }
+
+    .ops-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     @media (max-width: 640px) { .ops-grid { grid-template-columns: repeat(2, 1fr); } }
     .op-btn {
       padding: 11px 10px;
@@ -179,11 +209,9 @@
       font-size: 0.88rem;
       cursor: pointer;
     }
-    .op-btn:hover { background: rgba(40, 255, 58, 0.22); }
     .op-btn:disabled { opacity: 0.35; cursor: not-allowed; }
     .op-btn.red { border-color: #ef4444; color: #fecaca; background: rgba(239, 68, 68, 0.16); }
 
-    /* بطاقة SEARCH_USER.EXE المطابقة للصورة */
     .search-row { display: flex; gap: 10px; align-items: stretch; }
     .search-icon-box {
       width: 58px;
@@ -252,7 +280,6 @@
 </head>
 <body>
 
-  <!-- واجهة الدخول: بوابة الوكلاء -->
   <div class="page active" id="loginView">
     <div class="login-wrap">
       <div class="term-frame login-box">
@@ -275,7 +302,6 @@
     </div>
   </div>
 
-  <!-- الواجهة الرئيسية: بوابة الوكلاء -->
   <div class="page" id="agentView">
     <header class="top-bar">
       <div class="brand-box">
@@ -314,14 +340,10 @@
 
       <div class="ops-grid">
         <button type="button" class="op-btn agent-lockable" id="openCreateModalBtn">إنشاء حساب جديد</button>
-        <button type="button" class="op-btn agent-lockable" data-op="deposit">شحن رصيد</button>
-        <button type="button" class="op-btn red agent-lockable" data-op="withdraw">سحب رصيد</button>
-        <button type="button" class="op-btn red agent-lockable" data-op="ban">حظر حساب</button>
         <button type="button" class="op-btn agent-lockable" data-op="unban">فك حظر</button>
         <button type="button" class="op-btn agent-lockable" data-op="unbind_device">فك ربط الجهاز</button>
       </div>
 
-      <!-- بطاقة البحث عن حساب المطابقة للصورة -->
       <section class="term-frame">
         <div class="term-bar">
           <span>البحث عن حساب وتعديل بياناته</span>
@@ -352,7 +374,16 @@
               <span>الحالة: <strong id="resStatus">-</strong></span>
               <span>الرصيد: <strong id="resBalance">-</strong></span>
             </div>
-            <div class="edit-grid">
+
+            <!-- الأزرار الـ 4 المطابقة للصورة باللغة العربية -->
+            <div class="action-deck" style="margin-top:12px;">
+              <button type="button" class="deck-btn deck-edit" id="deckEditBtn">تعديل ✏️</button>
+              <button type="button" class="deck-btn deck-charge agent-lockable" id="deckChargeBtn">شحن ⚡</button>
+              <button type="button" class="deck-btn deck-deactivate agent-lockable" id="deckDeactivateBtn">تعطيل ✖️</button>
+              <button type="button" class="deck-btn deck-recall agent-lockable" id="deckRecallBtn">استرداد ↩️</button>
+            </div>
+
+            <div class="edit-grid" id="editBox" style="display:none;">
               <div>
                 <label style="display:block;font-size:0.82rem;margin-bottom:4px;">اسم المستخدم</label>
                 <input type="text" id="editUsernameInput" class="term-input" style="text-align:right;direction:rtl;" placeholder="اسم المستخدم" />
@@ -361,9 +392,10 @@
                 <label style="display:block;font-size:0.82rem;margin-bottom:4px;">كلمة المرور الجديدة</label>
                 <input type="text" id="editPasswordInput" class="term-input" placeholder="اتركه فارغاً للإبقاء" />
               </div>
+              <div style="grid-column:1/-1;">
+                <button type="button" class="neon-cta" id="saveUserEditBtn">حفظ التعديلات في البوابة</button>
+              </div>
             </div>
-            <div style="height:10px;"></div>
-            <button type="button" class="neon-cta" id="saveUserEditBtn">حفظ التعديلات في البوابة</button>
             <div class="msg" id="editMsg"></div>
           </div>
         </div>
@@ -371,7 +403,6 @@
     </main>
   </div>
 
-  <!-- نافذة العمليات -->
   <div class="modal-backdrop" id="opModal">
     <div class="term-frame modal-box">
       <div class="term-bar">
@@ -393,7 +424,6 @@
     </div>
   </div>
 
-  <!-- نافذة إنشاء حساب -->
   <div class="modal-backdrop" id="createModal">
     <div class="term-frame modal-box">
       <div class="term-bar">
@@ -504,6 +534,7 @@
         document.getElementById('resBalance').textContent = fmt(data.balance);
         document.getElementById('editUsernameInput').value = data.username || '';
         document.getElementById('editPasswordInput').value = '';
+        document.getElementById('editBox').style.display = 'none';
         document.getElementById('editMsg').className = 'msg';
         panel.classList.add('open');
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
@@ -517,6 +548,27 @@
       document.getElementById('lookupAccountInput').value = chip.dataset.recent;
       runLookup(chip.dataset.recent);
     };
+
+    function openOpModal(op, title) {
+      currentOp = op;
+      document.getElementById('opTitle').textContent = title;
+      document.getElementById('opAccount').value = loadedAccountNumber || '';
+      document.getElementById('opAmount').value = '';
+      document.getElementById('opNote').value = '';
+      const needsAmt = op === 'deposit' || op === 'withdraw';
+      document.getElementById('opAmount').style.display = needsAmt ? 'block' : 'none';
+      document.getElementById('opNote').style.display = needsAmt ? 'block' : 'none';
+      document.getElementById('opMsg').className = 'msg';
+      document.getElementById('opModal').classList.add('open');
+    }
+
+    document.getElementById('deckEditBtn').onclick = () => {
+      const box = document.getElementById('editBox');
+      box.style.display = box.style.display === 'none' ? 'grid' : 'none';
+    };
+    document.getElementById('deckChargeBtn').onclick = () => openOpModal('deposit', 'شحن ⚡');
+    document.getElementById('deckDeactivateBtn').onclick = () => openOpModal('ban', 'تعطيل ✖️');
+    document.getElementById('deckRecallBtn').onclick = () => openOpModal('withdraw', 'استرداد ↩️');
 
     document.getElementById('saveUserEditBtn').onclick = async () => {
       const u = document.getElementById('editUsernameInput').value.trim();
@@ -532,18 +584,7 @@
     };
 
     document.querySelectorAll('.op-btn[data-op]').forEach(btn => {
-      btn.onclick = () => {
-        currentOp = btn.dataset.op;
-        document.getElementById('opTitle').textContent = btn.textContent;
-        document.getElementById('opAccount').value = loadedAccountNumber || '';
-        document.getElementById('opAmount').value = '';
-        document.getElementById('opNote').value = '';
-        const needsAmt = currentOp === 'deposit' || currentOp === 'withdraw';
-        document.getElementById('opAmount').style.display = needsAmt ? 'block' : 'none';
-        document.getElementById('opNote').style.display = needsAmt ? 'block' : 'none';
-        document.getElementById('opMsg').className = 'msg';
-        document.getElementById('opModal').classList.add('open');
-      };
+      btn.onclick = () => openOpModal(btn.dataset.op, btn.textContent);
     });
     document.getElementById('opCancelBtn').onclick = () => document.getElementById('opModal').classList.remove('open');
     document.getElementById('opSubmitBtn').onclick = async () => {
@@ -563,6 +604,7 @@
           document.getElementById('agentBalance').textContent = fmt(currentAgentBalance);
           syncLock();
         }
+        if (loadedAccountNumber === acc) runLookup(acc);
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
     };
 
