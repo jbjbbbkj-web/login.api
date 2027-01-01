@@ -1,30 +1,64 @@
 <?php
+declare(strict_types=1);
 
 header("Content-Type: application/json; charset=utf-8");
 header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
+header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
+header("X-Content-Type-Options: nosniff");
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
+    http_response_code(204);
+    exit;
 }
 
-function respondJson(array $payload, int $statusCode = 200): void {
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode([
+        "success" => false,
+        "status"  => "failed",
+        "message" => "Method Not Allowed"
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function respondJson(array $payload, int $statusCode = 200): void
+{
     http_response_code($statusCode);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-/**
- * إصلاح النصوص إذا كانت محفوظة في قاعدة البيانات بترميز Latin1/Windows-1256
- */
-function fixTextEncoding(string $text): string {
+// ==================== Rate Limiting (40 طلب / دقيقة لكل IP) ====================
+$ip = (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+$rlFile = sys_get_temp_dir() . '/meka_lookup_' . md5($ip) . '.json';
+$now = time();
+$window = 60;
+$maxHits = 40;
+$hits = [];
+
+if (is_file($rlFile)) {
+    $decoded = json_decode((string)file_get_contents($rlFile), true);
+    if (is_array($decoded)) {
+        $hits = array_values(array_filter($decoded, static fn($t) => is_int($t) && ($now - $t) < $window));
+    }
+}
+if (count($hits) >= $maxHits) {
+    respondJson([
+        "success" => false,
+        "status"  => "rate_limited",
+        "message" => "تم تجاوز حد الاستعلام، حاول بعد قليل."
+    ], 429);
+}
+$hits[] = $now;
+file_put_contents($rlFile, json_encode($hits), LOCK_EX);
+
+function fixTextEncoding(string $text): string
+{
     $text = trim($text);
     if ($text === '') {
         return '';
     }
-
     if (function_exists('mb_convert_encoding') && preg_match('/[\x{0600}-\x{06FF}]/u', $text)) {
         if (mb_check_encoding($text, 'UTF-8')) {
             return $text;
@@ -34,14 +68,11 @@ function fixTextEncoding(string $text): string {
             return trim($converted);
         }
     }
-
     return $text;
 }
 
-/**
- * قراءة أول قيمة غير فارغة من عدة أسماء أعمدة محتملة
- */
-function pickFirstNonEmpty(array $row, array $keys): string {
+function pickFirstNonEmpty(array $row, array $keys): string
+{
     foreach ($keys as $key) {
         if (array_key_exists($key, $row) && $row[$key] !== null) {
             $val = fixTextEncoding((string)$row[$key]);
@@ -53,7 +84,8 @@ function pickFirstNonEmpty(array $row, array $keys): string {
     return '';
 }
 
-function getPgColumns(PDO $pdo, string $table): array {
+function getPgColumns(PDO $pdo, string $table): array
+{
     static $cache = [];
     if (isset($cache[$table])) {
         return $cache[$table];
@@ -67,6 +99,7 @@ function getPgColumns(PDO $pdo, string $table): array {
         $stmt->execute([':table' => $table]);
         $cache[$table] = $stmt->fetchAll(PDO::FETCH_COLUMN);
     } catch (Throwable $e) {
+        error_log("lookup getPgColumns error: " . $e->getMessage());
         $cache[$table] = [];
     }
     return $cache[$table];
@@ -96,10 +129,11 @@ if (!($pdo instanceof PDO)) {
     }
 
     if ($host === '' || $dbuser === '') {
+        error_log("lookup DB config missing");
         respondJson([
             "success" => false,
             "status"  => "failed",
-            "message" => "فشل الاتصال بقاعدة البيانات: إعدادات الاتصال غير مكتملة"
+            "message" => "فشل الاتصال بقاعدة البيانات."
         ], 500);
     }
 
@@ -108,38 +142,45 @@ if (!($pdo instanceof PDO)) {
         $pdo = new PDO($dsn, $dbuser, $dbpass, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_TIMEOUT            => 5,
         ]);
     } catch (Throwable $e) {
+        error_log("lookup DB error: " . $e->getMessage());
         respondJson([
             "success" => false,
             "status"  => "failed",
-            "message" => "فشل الاتصال بقاعدة البيانات: " . $e->getMessage()
+            "message" => "فشل الاتصال بقاعدة البيانات."
         ], 500);
     }
 }
 
-$rawInput = file_get_contents("php://input");
+$rawInput = (string)file_get_contents("php://input");
 $jsonBody = [];
-if (!empty($rawInput)) {
+if ($rawInput !== '') {
     $decoded = json_decode($rawInput, true);
     if (is_array($decoded)) {
         $jsonBody = $decoded;
     }
 }
 
-$rawShort = trim((string)($_POST['short_account_number'] ?? $_GET['short_account_number'] ?? $jsonBody['short_account_number'] ?? ''));
-$rawUser  = trim((string)($_POST['user_account_number'] ?? $_GET['user_account_number'] ?? $jsonBody['user_account_number'] ?? ''));
-$rawAcc   = trim((string)($_POST['account_number'] ?? $_GET['account_number'] ?? $jsonBody['account_number'] ?? $jsonBody['account'] ?? ''));
+// Honeypot اختياري
+if (!empty($jsonBody['website'] ?? $_POST['website'] ?? '')) {
+    respondJson(["success" => false, "status" => "failed", "message" => "طلب غير صالح."], 400);
+}
+
+$rawShort = trim((string)($_POST['short_account_number'] ?? $jsonBody['short_account_number'] ?? ''));
+$rawUser  = trim((string)($_POST['user_account_number'] ?? $jsonBody['user_account_number'] ?? ''));
+$rawAcc   = trim((string)($_POST['account_number'] ?? $jsonBody['account_number'] ?? $jsonBody['account'] ?? ''));
 
 $rawInputAccount = $rawShort !== '' ? $rawShort : ($rawUser !== '' ? $rawUser : $rawAcc);
 $rawDigits = preg_replace('/\D+/', '', $rawInputAccount);
 
-if ($rawDigits === '') {
+if ($rawDigits === '' || strlen($rawDigits) < 4) {
     respondJson([
         "success" => false,
         "status"  => "failed",
         "message" => "رقم الحساب مطلوب"
-    ]);
+    ], 400);
 }
 
 $trimmedDigits = ltrim($rawDigits, '0');
@@ -220,29 +261,8 @@ if (!$userData && !empty($benCols)) {
     }
 }
 
-// 3. بحث جزئي احتياطي في users
-if (!$userData && !empty($userCols)) {
-    $hasUsername = in_array('username', $userCols, true);
-    $adminFilter = $hasUsername ? " AND (username IS NULL OR username != 'admin')" : '';
-    $primaryCandidate = $searchCandidates[0];
-
-    $stmt = $pdo->prepare("
-        SELECT *
-        FROM users
-        WHERE account_number LIKE :like_acc
-        {$adminFilter}
-        LIMIT 1
-    ");
-    $stmt->execute([':like_acc' => '%' . $primaryCandidate . '%']);
-    $row = $stmt->fetch();
-    if ($row) {
-        $userData = $row;
-        $userData['user_type'] = 'user';
-        $source = "users_like";
-    }
-}
-
 if (!$userData) {
+    usleep(150000);
     respondJson([
         "success"          => false,
         "status"           => "failed",
@@ -252,14 +272,8 @@ if (!$userData) {
     ]);
 }
 
-// قراءة نوع الحساب كما هو من أي عمود متوفر
 $accTypeRaw = pickFirstNonEmpty($userData, [
-    'account_type',
-    'type',
-    'acc_type',
-    'accountType',
-    'account_category',
-    'category'
+    'account_type', 'type', 'acc_type', 'accountType', 'account_category', 'category'
 ]);
 
 $accountTypeMap = [
@@ -274,10 +288,7 @@ $accountTypeMap = [
     'استثماري'  => 'حساب استثماري',
 ];
 
-$accTypeLower = function_exists('mb_strtolower')
-    ? mb_strtolower($accTypeRaw, 'UTF-8')
-    : strtolower($accTypeRaw);
-
+$accTypeLower = function_exists('mb_strtolower') ? mb_strtolower($accTypeRaw, 'UTF-8') : strtolower($accTypeRaw);
 if ($accTypeRaw === '') {
     $accountTypeText = 'حساب توفير';
 } elseif (isset($accountTypeMap[$accTypeRaw])) {
@@ -305,13 +316,7 @@ $branchMap = [
     'كسلا'     => 'كسلا',
     'دنقلا'    => 'دنقلا',
 ];
-if ($branchRaw === '') {
-    $branchText = 'الفرع الرئيسي';
-} elseif (isset($branchMap[$branchRaw])) {
-    $branchText = $branchMap[$branchRaw];
-} else {
-    $branchText = $branchRaw;
-}
+$branchText = $branchRaw === '' ? 'الفرع الرئيسي' : ($branchMap[$branchRaw] ?? $branchRaw);
 
 $statusRaw = strtolower(pickFirstNonEmpty($userData, ['status', 'account_status']));
 if ($statusRaw === '') {
@@ -329,7 +334,6 @@ respondJson([
     "found"                => true,
     "can_transfer"         => !$isBlocked,
     "source"               => $source,
-    "id"                   => $userData['id'] ?? null,
     "user_type"            => $userData['user_type'] ?? 'user',
     "username"             => pickFirstNonEmpty($userData, ['username']) ?: $fullName,
     "full_account_number"  => $fullAccNumber,
@@ -339,17 +343,13 @@ respondJson([
     "full_name"            => $fullName,
     "account_type"         => $accountTypeText,
     "account_type_raw"     => $accTypeRaw,
-    "account_type_code"    => $accTypeRaw,
     "account_branch"       => $branchText,
-    "branch_code"          => $branchRaw,
     "account_status"       => $statusRaw,
     "status_text"          => $statusText,
     "balance"              => $balance,
     "account_balance"      => $balance,
     "balance_formatted"    => number_format($balance, 2) . ' ج.س',
     "transfer_account"     => $fullTransferAccount,
-    "phone"                => pickFirstNonEmpty($userData, ['phone']),
-    "email"                => pickFirstNonEmpty($userData, ['email']),
     "created_at"           => $userData['created_at'] ?? null,
     "is_barcode"           => false
 ]);
