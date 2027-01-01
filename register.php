@@ -1,4 +1,4 @@
-<?php
+here<?php
 
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
@@ -99,16 +99,48 @@ function findUserByQuery(PDO $pdo, array $columns, string $query, string $nameCo
     return $row ?: null;
 }
 
-function requireAdminAuth(array $data): void
+function isAdminAuthenticated(array $data): bool
 {
-    if (!empty($_SESSION['meka_admin_auth']) && $_SESSION['meka_admin_auth'] === true) return;
+    if (!empty($_SESSION['meka_admin_auth']) && $_SESSION['meka_admin_auth'] === true) return true;
     $pass = trim((string)($data['admin_password'] ?? ''));
     if ($pass !== '' && hash_equals(ADMIN_PANEL_PASSWORD, $pass)) {
         $_SESSION['meka_admin_auth'] = true;
-        return;
+        return true;
     }
+    return false;
+}
+
+function requireAdminAuth(array $data): void
+{
+    if (isAdminAuthenticated($data)) return;
     http_response_code(401);
     echo json_encode(['status' => 'error', 'success' => false, 'message' => 'كلمة مرور لوحة التحكم غير صحيحة.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function verifyAgentSession(PDO $pdo, array $columns, ?string $balanceCol, array $data): ?array
+{
+    $agentAcc = trim((string)($data['agent_account'] ?? $_SESSION['meka_agent_account'] ?? ''));
+    if ($agentAcc === '') return null;
+    $agent = findUserByQuery($pdo, $columns, $agentAcc, in_array('username', $columns, true) ? 'username' : 'full_name', $balanceCol);
+    if (!$agent) return null;
+    if (isset($agent['status']) && in_array((string)$agent['status'], ['blocked', 'banned'], true)) return null;
+    $roleVal = (string)($agent['role'] ?? '');
+    $isAgent = in_array($roleVal, ['agent', 'supervisor'], true) || str_starts_with($agentAcc, '5') || str_starts_with($agentAcc, '6');
+    return $isAgent ? $agent : null;
+}
+
+function requireAdminOrAgentAuth(PDO $pdo, array $columns, ?string $balanceCol, array $data): array
+{
+    if (isAdminAuthenticated($data)) {
+        return ['mode' => 'admin', 'agent' => null];
+    }
+    $agent = verifyAgentSession($pdo, $columns, $balanceCol, $data);
+    if ($agent !== null) {
+        return ['mode' => 'agent', 'agent' => $agent];
+    }
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'success' => false, 'message' => 'غير مصرح لك بتنفيذ هذه العملية.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -145,13 +177,14 @@ try {
     }
 
     if ($action === 'admin_logout') {
-        unset($_SESSION['meka_admin_auth']);
+        unset($_SESSION['meka_admin_auth'], $_SESSION['meka_agent_account']);
         echo json_encode(['status' => 'success', 'success' => true], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
     if ($action === 'agent_login') {
         $account = trim((string)($data['account'] ?? ''));
+        $deviceId = trim((string)($data['device_id'] ?? ''));
         if ($account === '') {
             http_response_code(400);
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'أدخل رقم الحساب'], JSON_UNESCAPED_UNICODE);
@@ -170,13 +203,29 @@ try {
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'هذا الحساب ليس وكيلاً أو مشرفاً بعد، يرجى التواصل مع المطور.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
+
+        // ربط الجهاز عند أول دخول للوكيل/المشرف
+        $primaryDevCol = $deviceCols[0] ?? null;
+        if ($primaryDevCol !== null && $deviceId !== '') {
+            $boundDevice = trim((string)($user[$primaryDevCol] ?? ''));
+            if ($boundDevice === '') {
+                $updDev = $pdo->prepare("UPDATE users SET {$primaryDevCol} = :dev WHERE id = :id");
+                $updDev->execute([':dev' => $deviceId, ':id' => $user['id']]);
+            } elseif (!hash_equals($boundDevice, $deviceId)) {
+                http_response_code(403);
+                echo json_encode(['status' => 'error', 'success' => false, 'message' => 'هذا الحساب مرتبط بجهاز آخر.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+
+        $_SESSION['meka_agent_account'] = (string)$user['account_number'];
         echo json_encode([
             'status'         => 'success',
             'success'        => true,
-            'account_number' => $user['account_number'],
-            'username'       => $user['username'],
+            'account_number' => (string)$user['account_number'],
+            'username'       => (string)$user['username'],
             'status_user'    => (string)($user['status'] ?? 'active'),
-            'role'           => $roleVal !== '' ? $roleVal : (str_starts_with($account, '6') ? 'supervisor' : 'agent'),
+            'role'           => 'agent',
             'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
         ], JSON_UNESCAPED_UNICODE);
         exit;
@@ -292,7 +341,7 @@ try {
     }
 
     if ($action === 'ban' || $action === 'unban') {
-        requireAdminAuth($data);
+        requireAdminOrAgentAuth($pdo, $columns, $balanceCol, $data);
         if (!in_array('status', $columns, true)) {
             http_response_code(400);
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'عمود status غير موجود في جدول users.'], JSON_UNESCAPED_UNICODE);
@@ -354,7 +403,7 @@ try {
     }
 
     if ($action === 'deposit' || $action === 'withdraw') {
-        requireAdminAuth($data);
+        $auth = requireAdminOrAgentAuth($pdo, $columns, $balanceCol, $data);
         $accountNumber = trim((string)($data['account_number'] ?? ''));
         $amountRaw = $data['amount'] ?? null;
         $note = trim((string)($data['note'] ?? ''));
@@ -370,6 +419,7 @@ try {
         }
         $amount = round((float)$amountRaw, 2);
         $pdo->beginTransaction();
+
         $stmt = $pdo->prepare("SELECT id, account_number, {$balanceCol} AS balance" . (in_array('status', $columns, true) ? ", status" : "") . " FROM users WHERE account_number = :acc FOR UPDATE");
         $stmt->execute([':acc' => $accountNumber]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -385,6 +435,37 @@ try {
             echo json_encode(['status' => 'error', 'success' => false, 'message' => 'هذا الحساب محظور ولا يمكن تنفيذ عمليات عليه.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
+
+        $agentBalanceAfter = null;
+        if ($auth['mode'] === 'agent') {
+            $agentId = (int)$auth['agent']['id'];
+            $aStmt = $pdo->prepare("SELECT id, account_number, {$balanceCol} AS balance FROM users WHERE id = :id FOR UPDATE");
+            $aStmt->execute([':id' => $agentId]);
+            $agentRow = $aStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$agentRow) {
+                $pdo->rollBack();
+                http_response_code(404);
+                echo json_encode(['status' => 'error', 'success' => false, 'message' => 'حساب الوكيل غير موجود.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $agentBal = (float)$agentRow['balance'];
+            if ($action === 'deposit') {
+                if ($agentBal < $amount) {
+                    $pdo->rollBack();
+                    http_response_code(400);
+                    echo json_encode(['status' => 'error', 'success' => false, 'message' => 'رصيدك غير كافٍ لإتمام الشحن.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $agentBalanceAfter = round($agentBal - $amount, 2);
+                $updAgent = $pdo->prepare("UPDATE users SET {$balanceCol} = :bal WHERE id = :id");
+                $updAgent->execute([':bal' => $agentBalanceAfter, ':id' => $agentId]);
+                recordTransaction($pdo, (string)$agentRow['account_number'], $amount, 'withdraw', 'خصم شحن لحساب ' . $accountNumber);
+            } else {
+                // سحب من المستخدم العادي ولا يرجع لرصيد الوكيل إطلاقاً
+                $agentBalanceAfter = $agentBal;
+            }
+        }
+
         $currentBalance = (float)$user['balance'];
         if ($action === 'withdraw' && $currentBalance < $amount) {
             $pdo->rollBack();
@@ -399,14 +480,19 @@ try {
         $defaultDesc = $action === 'deposit' ? 'شحن رصيد من الواجهة' : 'سحب رصيد من الواجهة';
         recordTransaction($pdo, (string)$user['account_number'], $amount, $txType, $note !== '' ? $note : $defaultDesc);
         $pdo->commit();
-        echo json_encode([
+
+        $resp = [
             'status'         => 'success',
             'success'        => true,
             'message'        => $action === 'deposit' ? 'تم شحن الرصيد بنجاح.' : 'تم سحب الرصيد بنجاح.',
             'account_number' => (string)$user['account_number'],
             'amount'         => $amount,
             'balance'        => $newBalance,
-        ], JSON_UNESCAPED_UNICODE);
+        ];
+        if ($agentBalanceAfter !== null) {
+            $resp['agent_balance'] = $agentBalanceAfter;
+        }
+        echo json_encode($resp, JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -449,7 +535,7 @@ try {
             exit;
         }
         $balExpr = $balanceCol !== null ? "{$balanceCol} AS balance" : "0 AS balance";
-        $stmt = $pdo->query("SELECT id, account_number, {$nameColumn} AS username, {$balExpr} FROM users WHERE role = 'supervisor' ORDER BY id DESC");
+        $stmt = $pdo->query("SELECT id, account_number, {$nameColumn} AS username, {$balExpr} FROM users WHERE role IN ('supervisor', 'agent') ORDER BY id DESC");
         $supervisors = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($supervisors as &$s) {
             $s['balance'] = (float)($s['balance'] ?? 0);
