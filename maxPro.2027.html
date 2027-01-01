@@ -1,4 +1,4 @@
-here<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -314,6 +314,8 @@ here<!DOCTYPE html>
     </header>
 
     <main class="main-content">
+      <div class="msg" id="adminAlertMsg" style="margin-top:0;text-align:right;"></div>
+
       <div class="stats-grid">
         <div class="stat-box">
           <div class="stat-label">إجمالي المستخدمين</div>
@@ -503,6 +505,17 @@ here<!DOCTYPE html>
       return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
     }
 
+    function setAdminAlert(type, text) {
+      const el = document.getElementById('adminAlertMsg');
+      if (!text) {
+        el.className = 'msg';
+        el.textContent = '';
+        return;
+      }
+      el.className = `msg ${type}`;
+      el.textContent = text;
+    }
+
     function syncAgentButtonsState() {
       const locked = currentAgentBalance <= 0;
       document.querySelectorAll('.agent-lockable').forEach((btn) => {
@@ -524,9 +537,15 @@ here<!DOCTYPE html>
         credentials: 'include',
         body: JSON.stringify(body),
       });
-      const data = await res.json().catch(() => ({}));
+      const rawText = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch (_) {
+        throw new Error(`رد غير صالح من السيرفر (${res.status}): ${rawText.slice(0, 80)}`);
+      }
       if (!res.ok || data.success === false || data.status === 'error') {
-        throw new Error(data.message || 'تعذر تنفيذ الطلب');
+        throw new Error(data.message || `تعذر تنفيذ الطلب (${res.status})`);
       }
       return data;
     }
@@ -540,6 +559,7 @@ here<!DOCTYPE html>
       currentSessionRole = null;
       adminPasswordCache = '';
       currentAgentAccount = '';
+      setAdminAlert('', '');
       loginView.classList.add('active');
       adminView.classList.remove('active');
       agentView.classList.remove('active');
@@ -560,9 +580,14 @@ here<!DOCTYPE html>
 
     /* ===== تحميل بيانات المدير ===== */
     async function loadAdminStats() {
-      const data = await apiCall({ action: 'admin_stats' });
-      document.getElementById('statUsers').textContent = formatNum(data.active_users);
-      document.getElementById('statBalance').textContent = formatNum(data.total_balance);
+      try {
+        const data = await apiCall({ action: 'admin_stats' });
+        document.getElementById('statUsers').textContent = formatNum(data.active_users);
+        document.getElementById('statBalance').textContent = formatNum(data.total_balance);
+        setAdminAlert('', '');
+      } catch (e) {
+        setAdminAlert('error', `تعذر تحميل الإحصائيات: ${e.message}`);
+      }
     }
 
     async function loadUsers(search = '') {
@@ -584,7 +609,7 @@ here<!DOCTYPE html>
           </tr>
         `).join('');
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="4">${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4">خطأ: ${e.message}</td></tr>`;
       }
     }
 
@@ -606,7 +631,7 @@ here<!DOCTYPE html>
           </tr>
         `).join('');
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="3">${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3">خطأ: ${e.message}</td></tr>`;
       }
     }
 
