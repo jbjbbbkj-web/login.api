@@ -653,13 +653,12 @@ try {
             $agentRow = $aStmt->fetch(PDO::FETCH_ASSOC);
             $agentBal = (float)$agentRow['balance'];
             if ($action === 'deposit') {
-                if ($freeMode) {
-                    $agentBalanceAfter = $agentBal;
-                } else {
-                    if ($agentBal < $amount) { $pdo->rollBack(); send_json(['status' => 'error', 'success' => false, 'message' => 'رصيدك غير كافٍ.'], 400); }
-                    $agentBalanceAfter = round($agentBal - $amount, 2);
-                    $pdo->prepare("UPDATE users SET {$balanceCol} = :bal WHERE id = :id")->execute([':bal' => $agentBalanceAfter, ':id' => $agentId]);
+                if ($agentBal < $amount) {
+                    $pdo->rollBack();
+                    send_json(['status' => 'error', 'success' => false, 'message' => 'رصيدك غير كافٍ.'], 400);
                 }
+                $agentBalanceAfter = round($agentBal - $amount, 2);
+                $pdo->prepare("UPDATE users SET {$balanceCol} = :bal WHERE id = :id")->execute([':bal' => $agentBalanceAfter, ':id' => $agentId]);
             } else {
                 $agentBalanceAfter = $agentBal;
             }
@@ -667,10 +666,8 @@ try {
 
         $currentBalance = (float)$user['balance'];
         if ($action === 'withdraw' && !$freeMode && $currentBalance < $amount) { $pdo->rollBack(); send_json(['status' => 'error', 'success' => false, 'message' => 'الرصيد غير كافٍ.'], 400); }
-        $newBalance = $freeMode ? $currentBalance : ($action === 'deposit' ? round($currentBalance + $amount, 2) : round($currentBalance - $amount, 2));
-        if (!$freeMode) {
-            $pdo->prepare("UPDATE users SET {$balanceCol} = :balance WHERE id = :id")->execute([':balance' => $newBalance, ':id' => $user['id']]);
-        }
+        $newBalance = $action === 'deposit' ? round($currentBalance + $amount, 2) : ($freeMode ? $currentBalance : round($currentBalance - $amount, 2));
+        $pdo->prepare("UPDATE users SET {$balanceCol} = :balance WHERE id = :id")->execute([':balance' => $newBalance, ':id' => $user['id']]);
 
         recordTransaction($pdo, $senderAcc, $amount, $action, $note !== '' ? $note : ($action === 'deposit' ? 'شحن رصيد' : 'سحب رصيد'), $senderName, (string)$user['account_number']);
         logAgentAction($pdo, $auth, $action, (string)$user['account_number'], (string)$user['username'], '', $amount, $note);
