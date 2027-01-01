@@ -89,6 +89,7 @@
       font-weight: 800; cursor: pointer;
     }
     .login-btn:hover { background: #16c91c; }
+    .login-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .msg {
       display: none; margin-top: 12px;
@@ -315,11 +316,11 @@
       <div class="stats-grid">
         <div class="stat-box">
           <div class="stat-label">إجمالي المستخدمين</div>
-          <div class="stat-value" id="statUsers">1,248</div>
+          <div class="stat-value" id="statUsers">0</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">إجمالي الرصيد</div>
-          <div class="stat-value" id="statBalance">6,240,000,000</div>
+          <div class="stat-value" id="statBalance">0</div>
         </div>
       </div>
 
@@ -390,12 +391,7 @@
             </tr>
           </thead>
           <tbody id="usersTable">
-            <tr>
-              <td>المرتضى</td>
-              <td style="direction:ltr;text-align:right;">3929690</td>
-              <td>نشط</td>
-              <td style="direction:ltr;text-align:right;">5,000,000,000</td>
-            </tr>
+            <tr><td colspan="4">جاري التحميل...</td></tr>
           </tbody>
         </table>
       </div>
@@ -413,11 +409,7 @@
             </tr>
           </thead>
           <tbody id="supervisorsTable">
-            <tr>
-              <td>مشرف 1</td>
-              <td style="direction:ltr;text-align:right;">6000001</td>
-              <td style="direction:ltr;text-align:right;">1,500,000,000</td>
-            </tr>
+            <tr><td colspan="3">جاري التحميل...</td></tr>
           </tbody>
         </table>
       </div>
@@ -427,6 +419,7 @@
       <input type="text" class="field-input" id="adminNewUsername" placeholder="ادخل اسم المستخدم" />
       <input type="password" class="field-input" id="adminNewPassword" placeholder="ادخل كلمة المرور" />
       <button type="button" class="action-btn" id="adminCreateAccountBtn">إنشاء حساب</button>
+      <div class="msg" id="adminCreateMsg"></div>
     </div>
   </aside>
 
@@ -486,25 +479,108 @@
   </div>
 
   <script>
+    const API_URL = 'register.php'; // غيّر الرابط إلى مسار register.php الكامل عند الحاجة
+
+    let adminPasswordCache = '';
+    let currentSessionRole = null; // 'admin' | 'agent'
+
+    function formatNum(n) {
+      const val = Number(n || 0);
+      return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+
+    async function apiCall(payload) {
+      if (currentSessionRole === 'admin' && adminPasswordCache && !payload.admin_password) {
+        payload.admin_password = adminPasswordCache;
+      }
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false || data.status === 'error') {
+        throw new Error(data.message || 'تعذر تنفيذ الطلب');
+      }
+      return data;
+    }
+
     /* ===== التنقل بين الصفحات ===== */
     const loginView = document.getElementById('loginView');
     const adminView = document.getElementById('adminView');
     const agentView = document.getElementById('agentView');
 
     function showLogin() {
+      currentSessionRole = null;
+      adminPasswordCache = '';
       loginView.classList.add('active');
       adminView.classList.remove('active');
       agentView.classList.remove('active');
     }
     function showAdmin() {
+      currentSessionRole = 'admin';
       adminView.classList.add('active');
       loginView.classList.remove('active');
       agentView.classList.remove('active');
     }
     function showAgent() {
+      currentSessionRole = 'agent';
       agentView.classList.add('active');
       loginView.classList.remove('active');
       adminView.classList.remove('active');
+    }
+
+    /* ===== تحميل بيانات المدير ===== */
+    async function loadAdminStats() {
+      const data = await apiCall({ action: 'admin_stats' });
+      document.getElementById('statUsers').textContent = formatNum(data.active_users);
+      document.getElementById('statBalance').textContent = formatNum(data.total_balance);
+    }
+
+    async function loadUsers(search = '') {
+      const tbody = document.getElementById('usersTable');
+      tbody.innerHTML = '<tr><td colspan="4">جاري التحميل...</td></tr>';
+      try {
+        const data = await apiCall({ action: 'list_users', search });
+        const list = data.users || [];
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="4">لا يوجد مستخدمون</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map((u) => `
+          <tr>
+            <td>${u.username ?? ''}</td>
+            <td style="direction:ltr;text-align:right;">${u.account_number ?? ''}</td>
+            <td>${u.status === 'banned' ? 'محظور' : 'نشط'}</td>
+            <td style="direction:ltr;text-align:right;">${formatNum(u.balance)}</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="4">${e.message}</td></tr>`;
+      }
+    }
+
+    async function loadSupervisors() {
+      const tbody = document.getElementById('supervisorsTable');
+      tbody.innerHTML = '<tr><td colspan="3">جاري التحميل...</td></tr>';
+      try {
+        const data = await apiCall({ action: 'list_supervisors' });
+        const list = data.supervisors || [];
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="3">لا يوجد مشرفون</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map((s) => `
+          <tr>
+            <td>${s.username ?? ''}</td>
+            <td style="direction:ltr;text-align:right;">${s.account_number ?? ''}</td>
+            <td style="direction:ltr;text-align:right;">${formatNum(s.balance)}</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="3">${e.message}</td></tr>`;
+      }
     }
 
     /* ===== شاشة الدخول ===== */
@@ -513,6 +589,7 @@
     const loginLabel = document.getElementById('loginLabel');
     const loginInput = document.getElementById('loginInput');
     const loginMsg = document.getElementById('loginMsg');
+    const loginBtn = document.getElementById('loginBtn');
 
     let role = 'admin';
 
@@ -544,7 +621,7 @@
       loginInput.type = loginInput.type === 'password' ? 'text' : 'password';
     });
 
-    document.getElementById('loginBtn').addEventListener('click', () => {
+    loginBtn.addEventListener('click', async () => {
       const val = loginInput.value.trim();
       loginMsg.className = 'msg';
       loginMsg.textContent = '';
@@ -555,27 +632,27 @@
         return;
       }
 
-      if (role === 'admin') {
-        if (val === 'Meka#Pro@2026!Admin') {
+      loginBtn.disabled = true;
+      try {
+        if (role === 'admin') {
+          await apiCall({ action: 'admin_login', password: val });
+          adminPasswordCache = val;
           loginInput.value = '';
           showAdmin();
+          await Promise.all([loadAdminStats(), loadUsers(), loadSupervisors()]);
         } else {
-          loginMsg.className = 'msg error';
-          loginMsg.textContent = 'كلمة المرور غير صحيحة';
+          const data = await apiCall({ action: 'agent_login', account: val });
+          loginInput.value = '';
+          document.getElementById('agentName').textContent = data.username || val;
+          document.getElementById('agentStatus').textContent = data.status_user === 'banned' ? 'محظور' : 'نشط';
+          document.getElementById('agentBalance').textContent = formatNum(data.balance);
+          showAgent();
         }
-      } else {
-        if (!val.startsWith('6') && !val.startsWith('5')) {
-          loginMsg.className = 'msg error';
-          loginMsg.textContent = 'هذا الحساب ليس مشرفاً أو وكيلاً بعد، يرجى التواصل مع المطور.';
-          return;
-        }
-        loginInput.value = '';
-
-        document.getElementById('agentName').textContent = (val.startsWith('6') ? 'مشرف ' : 'وكيل ') + val;
-        document.getElementById('agentStatus').textContent = 'نشط';
-        document.getElementById('agentBalance').textContent = '1,000,000,000';
-
-        showAgent();
+      } catch (e) {
+        loginMsg.className = 'msg error';
+        loginMsg.textContent = e.message;
+      } finally {
+        loginBtn.disabled = false;
       }
     });
 
@@ -601,7 +678,36 @@
         const key = btn.dataset.panel;
         drawerBtns.forEach((b) => b.classList.toggle('active', b === btn));
         Object.entries(panels).forEach(([k, el]) => el.classList.toggle('active', k === key));
+        if (key === 'users') loadUsers(document.getElementById('userSearchInput').value.trim());
+        if (key === 'supervisors') loadSupervisors();
       });
+    });
+
+    document.getElementById('userSearchBtn').addEventListener('click', () => {
+      loadUsers(document.getElementById('userSearchInput').value.trim());
+    });
+
+    document.getElementById('adminCreateAccountBtn').addEventListener('click', async () => {
+      const u = document.getElementById('adminNewUsername').value.trim();
+      const p = document.getElementById('adminNewPassword').value;
+      const msg = document.getElementById('adminCreateMsg');
+      msg.className = 'msg';
+      if (!u || !p) {
+        msg.className = 'msg error';
+        msg.textContent = 'أدخل اسم المستخدم وكلمة المرور';
+        return;
+      }
+      try {
+        const data = await apiCall({ action: 'admin_create_user', username: u, password: p });
+        msg.className = 'msg success';
+        msg.textContent = `تم إنشاء الحساب (${data.account_number}) ✅`;
+        document.getElementById('adminNewUsername').value = '';
+        document.getElementById('adminNewPassword').value = '';
+        await Promise.all([loadAdminStats(), loadUsers()]);
+      } catch (e) {
+        msg.className = 'msg error';
+        msg.textContent = e.message;
+      }
     });
 
     /* ===== نافذة العمليات ===== */
@@ -627,20 +733,15 @@
     function openOpModal(op) {
       currentOp = op;
       const cfg = opConfig[op];
-
       opModalTitle.textContent = cfg.title;
       opSubmitBtn.textContent = cfg.submitText;
-
       opAccount.value = '';
       opAmount.value = '';
       opNote.value = '';
-
       opAmount.style.display = cfg.needsAmount ? 'block' : 'none';
       opNote.style.display = cfg.needsNote ? 'block' : 'none';
-
       opModalMsg.className = 'msg';
       opModalMsg.textContent = '';
-
       opModal.classList.add('open');
       opAccount.focus();
     }
@@ -656,9 +757,10 @@
       opModalMsg.textContent = message;
     }
 
-    opSubmitBtn.addEventListener('click', () => {
+    opSubmitBtn.addEventListener('click', async () => {
       const account = opAccount.value.trim();
       const amount = opAmount.value.trim();
+      const note = opNote.value.trim();
       const cfg = opConfig[currentOp];
 
       if (!account) { showOpMsg('error', 'أدخل رقم الحساب أو اسم المستخدم'); return; }
@@ -666,12 +768,19 @@
         showOpMsg('error', 'أدخل مبلغاً صحيحاً أكبر من صفر'); return;
       }
 
-      if (currentOp === 'deposit') showOpMsg('success', `تم شحن ${amount} إلى الحساب ${account} بنجاح ✅`);
-      else if (currentOp === 'withdraw') showOpMsg('success', `تم سحب ${amount} من الحساب ${account} بنجاح ✅`);
-      else if (currentOp === 'ban') showOpMsg('success', `تم حظر الحساب ${account} بنجاح ✅`);
-      else if (currentOp === 'unban') showOpMsg('success', `تم فك الحظر عن الحساب ${account} بنجاح ✅`);
-      else if (currentOp === 'unbind_device') showOpMsg('success', `تم فك ارتباط الجهاز عن الحساب ${account} بنجاح ✅`);
-      else if (currentOp === 'delete_user') showOpMsg('success', `تم حذف الحساب ${account} بنجاح ✅`);
+      try {
+        const payload = { action: currentOp, account_number: account };
+        if (cfg.needsAmount) payload.amount = Number(amount);
+        if (cfg.needsNote && note) payload.note = note;
+
+        const data = await apiCall(payload);
+        showOpMsg('success', (data.message || 'تمت العملية بنجاح') + ' ✅');
+        if (currentSessionRole === 'admin') {
+          await Promise.all([loadAdminStats(), loadUsers()]);
+        }
+      } catch (e) {
+        showOpMsg('error', e.message);
+      }
     });
 
     /* ===== نافذة تعيين مشرف ===== */
@@ -688,28 +797,24 @@
       assignModal.classList.add('open');
       assignAccount.focus();
     });
-
     assignCancelBtn.addEventListener('click', () => assignModal.classList.remove('open'));
 
-    assignSubmitBtn.addEventListener('click', () => {
+    assignSubmitBtn.addEventListener('click', async () => {
       const acc = assignAccount.value.trim();
-
       if (!acc) {
         assignModalMsg.className = 'msg error';
         assignModalMsg.textContent = 'أدخل رقم الحساب';
         return;
       }
-
-      const tbody = document.getElementById('supervisorsTable');
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>مشرف ${acc}</td>
-        <td style="direction:ltr;text-align:right;">${acc}</td>
-        <td style="direction:ltr;text-align:right;">0</td>
-      `;
-      tbody.appendChild(tr);
-      assignModalMsg.className = 'msg success';
-      assignModalMsg.textContent = 'تم تعيين المشرف بنجاح ✅';
+      try {
+        const data = await apiCall({ action: 'assign_supervisor', account_number: acc });
+        assignModalMsg.className = 'msg success';
+        assignModalMsg.textContent = data.message || 'تم تعيين المشرف بنجاح ✅';
+        await loadSupervisors();
+      } catch (e) {
+        assignModalMsg.className = 'msg error';
+        assignModalMsg.textContent = e.message;
+      }
     });
 
     /* ===== نوافذ الوكيل ===== */
@@ -727,11 +832,17 @@
       searchQuery.focus();
     });
     searchCancelBtn.addEventListener('click', () => searchModal.classList.remove('open'));
-    searchSubmitBtn.addEventListener('click', () => {
+    searchSubmitBtn.addEventListener('click', async () => {
       const q = searchQuery.value.trim();
       if (!q) { searchMsg.className = 'msg error'; searchMsg.textContent = 'أدخل رقم الحساب أو اسم المستخدم'; return; }
-      searchMsg.className = 'msg success';
-      searchMsg.textContent = `تم العثور على المستخدم ${q}`;
+      try {
+        const data = await apiCall({ action: 'search', query: q });
+        searchMsg.className = 'msg success';
+        searchMsg.textContent = `${data.username} (${data.account_number}) — الرصيد: ${formatNum(data.balance)}`;
+      } catch (e) {
+        searchMsg.className = 'msg error';
+        searchMsg.textContent = e.message;
+      }
     });
 
     const createAccountModal = document.getElementById('createAccountModal');
@@ -750,17 +861,25 @@
       newUsername.focus();
     });
     createAccountCancelBtn.addEventListener('click', () => createAccountModal.classList.remove('open'));
-    createAccountSubmitBtn.addEventListener('click', () => {
+    createAccountSubmitBtn.addEventListener('click', async () => {
       const u = newUsername.value.trim();
-      const p = newPassword.value.trim();
+      const p = newPassword.value;
       if (!u || !p) { createAccountMsg.className = 'msg error'; createAccountMsg.textContent = 'أدخل اسم المستخدم وكلمة المرور'; return; }
-      createAccountMsg.className = 'msg success';
-      createAccountMsg.textContent = 'تم إنشاء الحساب بنجاح ✅';
+      try {
+        const data = await apiCall({ action: 'register', username: u, password: p });
+        createAccountMsg.className = 'msg success';
+        createAccountMsg.textContent = `تم إنشاء الحساب (${data.account_number}) بنجاح ✅`;
+      } catch (e) {
+        createAccountMsg.className = 'msg error';
+        createAccountMsg.textContent = e.message;
+      }
     });
 
     /* ===== خروج ===== */
-    document.getElementById('logoutAdminBtn').addEventListener('click', () => {
-      if (confirm('هل تريد تسجيل الخروج؟')) showLogin();
+    document.getElementById('logoutAdminBtn').addEventListener('click', async () => {
+      if (!confirm('هل تريد تسجيل الخروج؟')) return;
+      try { await apiCall({ action: 'admin_logout' }); } catch (_) {}
+      showLogin();
     });
     document.getElementById('logoutAgentBtn').addEventListener('click', showLogin);
   </script>
