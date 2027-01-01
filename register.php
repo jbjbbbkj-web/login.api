@@ -182,7 +182,7 @@ if (!is_array($data)) $data = $_POST;
 
 $allowedActions = [
     'register','admin_create_user','send_otp','admin_login','admin_logout',
-    'admin_stats','list_users','delete_user','deposit','withdraw','search',
+    'admin_stats','list_users','delete_user','update_user','deposit','withdraw','search',
     'ban','unban','unbind_device','assign_supervisor','list_supervisors',
     'agent_login',
     'bulk_deposit','bulk_ban','bulk_unban','bulk_reset_balance','bulk_unbind_device','bulk_delete_users',
@@ -285,9 +285,73 @@ try {
             'success'        => true,
             'account_number' => (string)$user['account_number'],
             'username'       => (string)$user['username'],
+            'plain_password' => (string)($user['plain_password'] ?? ''),
             'user_status'    => (string)($user['status'] ?? 'active'),
             'balance'        => $balanceCol !== null ? (float)($user['balance'] ?? 0) : 0,
             'free_mode'      => getFreeMode($pdo),
+        ]);
+    }
+
+    if ($action === 'update_user') {
+        $auth = requireAdminOrAgentAuth($pdo, $columns, $nameColumn, $balanceCol, $data);
+        $accountNumber = trim((string)($data['account_number'] ?? ''));
+        $newUsername = trim((string)($data['username'] ?? ''));
+        $newPassword = (string)($data['password'] ?? '');
+
+        if ($accountNumber === '') {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'رقم الحساب مطلوب.'], 400);
+        }
+        $user = findUserByQuery($pdo, $columns, $accountNumber, $nameColumn, $balanceCol);
+        if (!$user) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'الحساب غير موجود.'], 404);
+        }
+        if ($auth['mode'] === 'agent' && isAgentOrSupervisorRow($user)) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'لا يمكن تعديل بيانات وكيل أو مشرف.'], 403);
+        }
+
+        $sets = [];
+        $params = [':id' => $user['id']];
+
+        if ($newUsername !== '') {
+            $sets[] = "{$nameColumn} = :username";
+            $params[':username'] = $newUsername;
+            if (in_array('full_name', $columns, true) && $nameColumn !== 'full_name') {
+                $sets[] = "full_name = :full_name";
+                $params[':full_name'] = $newUsername;
+            }
+        }
+        if ($newPassword !== '') {
+            if (mb_strlen($newPassword) < 4) {
+                send_json(['status' => 'error', 'success' => false, 'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'], 400);
+            }
+            $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+            $sets[] = "{$passColumn} = :pass_hash";
+            $params[':pass_hash'] = $hash;
+            if (in_array('password', $columns, true) && $passColumn !== 'password') {
+                $sets[] = "password = :password_col";
+                $params[':password_col'] = $hash;
+            }
+            if (in_array('plain_password', $columns, true)) {
+                $sets[] = "plain_password = :plain_password";
+                $params[':plain_password'] = $newPassword;
+            }
+        }
+
+        if (empty($sets)) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'أدخل اسم مستخدم أو كلمة مرور جديدة للتعديل.'], 400);
+        }
+
+        $sql = "UPDATE users SET " . implode(', ', $sets) . " WHERE id = :id";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        send_json([
+            'status'         => 'success',
+            'success'        => true,
+            'message'        => 'تم تحديث بيانات الحساب بنجاح ✅',
+            'account_number' => (string)$user['account_number'],
+            'username'       => $newUsername !== '' ? $newUsername : (string)$user['username'],
+            'plain_password' => $newPassword !== '' ? $newPassword : (string)($user['plain_password'] ?? ''),
         ]);
     }
 
