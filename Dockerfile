@@ -9,7 +9,6 @@ WORKDIR /var/www/html
 COPY . /var/www/html/
 
 RUN echo "DirectoryIndex signup.html index.php index.html dashboard.html" > /etc/apache2/conf-enabled/directoryindex.conf \
-    && sed -ri 's!/var/www/html!/var/www/html!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf \
     && chown -R www-data:www-data /var/www/html \
     && chmod -R 755 /var/www/html
 
