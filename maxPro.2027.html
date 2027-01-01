@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+here<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -158,6 +158,7 @@
       font-weight: 800; cursor: pointer;
     }
     .action-btn:hover { background: #16c91c; }
+    .action-btn:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(1); }
     .action-btn.withdraw-btn,
     .action-btn.ban-btn,
     .action-btn.delete-btn { background: #ef4444; color: #fff; }
@@ -276,7 +277,7 @@
 
         <div class="tabs">
           <button type="button" class="tab-btn active" id="tabAdmin">أدمن</button>
-          <button type="button" class="tab-btn" id="tabSupervisor">مشرف</button>
+          <button type="button" class="tab-btn" id="tabSupervisor">مشرف / وكيل</button>
         </div>
 
         <label class="field-label" for="loginInput" id="loginLabel">كلمة المرور</label>
@@ -352,13 +353,13 @@
         <div class="agent-balance" id="agentBalance">0</div>
       </div>
 
-      <div class="ops-grid">
-        <button type="button" class="action-btn" id="agentCreateAccountBtn">إنشاء حساب</button>
+      <div class="ops-grid" id="agentOpsGrid">
+        <button type="button" class="action-btn agent-lockable" id="agentCreateAccountBtn">إنشاء حساب</button>
         <button type="button" class="action-btn" id="agentSearchUserBtn">بحث مستخدم</button>
-        <button type="button" class="action-btn" data-op="deposit">شحن رصيد</button>
-        <button type="button" class="action-btn withdraw-btn" data-op="withdraw">سحب رصيد</button>
-        <button type="button" class="action-btn ban-btn" data-op="ban">حظر</button>
-        <button type="button" class="action-btn unban-btn" data-op="unban">فك حظر</button>
+        <button type="button" class="action-btn agent-lockable" data-op="deposit">شحن رصيد</button>
+        <button type="button" class="action-btn withdraw-btn agent-lockable" data-op="withdraw">سحب رصيد</button>
+        <button type="button" class="action-btn ban-btn agent-lockable" data-op="ban">حظر</button>
+        <button type="button" class="action-btn unban-btn agent-lockable" data-op="unban">فك حظر</button>
       </div>
     </main>
   </div>
@@ -374,7 +375,7 @@
     </div>
 
     <button type="button" class="drawer-btn active" data-panel="users">مستخدمين</button>
-    <button type="button" class="drawer-btn" data-panel="supervisors">مشرفين</button>
+    <button type="button" class="drawer-btn" data-panel="supervisors">مشرفين / وكلاء</button>
     <button type="button" class="drawer-btn" data-panel="create">إنشاء حساب</button>
 
     <div class="drawer-panel active" id="panelUsers">
@@ -479,25 +480,49 @@
   </div>
 
   <script>
-    const API_URL = 'register.php'; // غيّر الرابط إلى مسار register.php الكامل عند الحاجة
+    const API_URL = 'register.php';
+    const SAVED_AGENT_KEY = 'meka_saved_agent_account';
+    const DEVICE_KEY = 'meka_device_id';
 
     let adminPasswordCache = '';
     let currentSessionRole = null; // 'admin' | 'agent'
+    let currentAgentAccount = '';
+    let currentAgentBalance = 0;
+
+    function getDeviceId() {
+      let id = localStorage.getItem(DEVICE_KEY);
+      if (!id) {
+        id = 'dev_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+        localStorage.setItem(DEVICE_KEY, id);
+      }
+      return id;
+    }
 
     function formatNum(n) {
       const val = Number(n || 0);
       return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
     }
 
+    function syncAgentButtonsState() {
+      const locked = currentAgentBalance <= 0;
+      document.querySelectorAll('.agent-lockable').forEach((btn) => {
+        btn.disabled = locked;
+      });
+    }
+
     async function apiCall(payload) {
-      if (currentSessionRole === 'admin' && adminPasswordCache && !payload.admin_password) {
-        payload.admin_password = adminPasswordCache;
+      const body = { ...payload };
+      if (currentSessionRole === 'admin' && adminPasswordCache && !body.admin_password) {
+        body.admin_password = adminPasswordCache;
+      }
+      if (currentSessionRole === 'agent' && currentAgentAccount && !body.agent_account) {
+        body.agent_account = currentAgentAccount;
       }
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false || data.status === 'error') {
@@ -514,6 +539,7 @@
     function showLogin() {
       currentSessionRole = null;
       adminPasswordCache = '';
+      currentAgentAccount = '';
       loginView.classList.add('active');
       adminView.classList.remove('active');
       agentView.classList.remove('active');
@@ -529,6 +555,7 @@
       agentView.classList.add('active');
       loginView.classList.remove('active');
       adminView.classList.remove('active');
+      syncAgentButtonsState();
     }
 
     /* ===== تحميل بيانات المدير ===== */
@@ -612,7 +639,7 @@
       loginLabel.textContent = 'رقم الحساب';
       loginInput.type = 'text';
       loginInput.placeholder = 'ادخل رقم الحساب';
-      loginInput.value = '';
+      loginInput.value = localStorage.getItem(SAVED_AGENT_KEY) || '';
       loginMsg.className = 'msg';
       loginMsg.textContent = '';
     });
@@ -641,11 +668,17 @@
           showAdmin();
           await Promise.all([loadAdminStats(), loadUsers(), loadSupervisors()]);
         } else {
-          const data = await apiCall({ action: 'agent_login', account: val });
-          loginInput.value = '';
-          document.getElementById('agentName').textContent = data.username || val;
+          const data = await apiCall({
+            action: 'agent_login',
+            account: val,
+            device_id: getDeviceId(),
+          });
+          localStorage.setItem(SAVED_AGENT_KEY, data.account_number || val);
+          currentAgentAccount = data.account_number || val;
+          currentAgentBalance = Number(data.balance || 0);
+          document.getElementById('agentName').textContent = data.username || currentAgentAccount;
           document.getElementById('agentStatus').textContent = data.status_user === 'banned' ? 'محظور' : 'نشط';
-          document.getElementById('agentBalance').textContent = formatNum(data.balance);
+          document.getElementById('agentBalance').textContent = formatNum(currentAgentBalance);
           showAgent();
         }
       } catch (e) {
@@ -775,8 +808,13 @@
 
         const data = await apiCall(payload);
         showOpMsg('success', (data.message || 'تمت العملية بنجاح') + ' ✅');
+
         if (currentSessionRole === 'admin') {
           await Promise.all([loadAdminStats(), loadUsers()]);
+        } else if (currentSessionRole === 'agent' && typeof data.agent_balance !== 'undefined') {
+          currentAgentBalance = Number(data.agent_balance || 0);
+          document.getElementById('agentBalance').textContent = formatNum(currentAgentBalance);
+          syncAgentButtonsState();
         }
       } catch (e) {
         showOpMsg('error', e.message);
