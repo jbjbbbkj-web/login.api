@@ -45,7 +45,6 @@
     .page { display: none; min-height: 100vh; flex-direction: column; }
     .page.active { display: flex; }
 
-    /* شريط علوي متماسك مع الخط الأخضر العلوي */
     .hud-header {
       display: flex;
       align-items: center;
@@ -58,11 +57,7 @@
       box-shadow: 0 2px 14px rgba(40, 255, 58, 0.25);
     }
     .hud-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .hud-agent {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: var(--neon-bright);
-    }
+    .hud-agent { font-size: 0.9rem; font-weight: 800; color: var(--neon-bright); }
     .hud-balance {
       padding: 6px 12px;
       border: 1.5px solid var(--border);
@@ -103,11 +98,7 @@
       justify-content: center;
     }
     .hud-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .hud-brand {
-      font-size: 0.98rem;
-      font-weight: 800;
-      color: var(--neon);
-    }
+    .hud-brand { font-size: 0.98rem; font-weight: 800; color: var(--neon); }
     .mini-link {
       padding: 5px 10px;
       border: 1px solid rgba(40, 255, 58, 0.55);
@@ -120,13 +111,19 @@
     }
     .mini-link.danger { border-color: #ef4444; color: #fca5a5; }
 
-    /* رفع البطاقة للأعلى مباشرة أسفل الخط الأخضر */
     .main-wrap {
       flex: 1;
       display: flex;
       align-items: flex-start;
       justify-content: center;
-      padding: 12px 14px 36px;
+      padding: 16px 14px 36px;
+    }
+    .login-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px 40px;
     }
     .term-frame {
       width: 100%;
@@ -136,23 +133,29 @@
       box-shadow: var(--glow), inset 0 0 24px rgba(40, 255, 58, 0.08);
       overflow: hidden;
     }
+    .login-card { width: 100%; max-width: 480px; }
     .term-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 14px;
+      padding: 11px 14px;
       background: linear-gradient(90deg, #16a34a 0%, #22ff3a 66%, #38bdf8 100%);
       color: #031107;
       font-weight: 800;
     }
-    .term-title {
-      font-size: 0.95rem;
-      font-weight: 800;
-    }
+    .term-title { font-size: 0.95rem; font-weight: 800; }
     .term-body { padding: 16px; }
 
-    /* زر البحث في جهة اليسار دائماً */
+    .field-label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--neon-bright);
+    }
+    .field-gap { height: 12px; }
+
     .search-row {
       display: flex;
       flex-direction: row-reverse;
@@ -181,6 +184,11 @@
       outline: none;
       text-align: center;
       direction: ltr;
+    }
+    .term-input.ar-input {
+      font-family: "Tajawal", "Cairo", sans-serif;
+      direction: rtl;
+      text-align: right;
     }
     .term-input::placeholder { color: rgba(93, 255, 109, 0.45); }
 
@@ -223,7 +231,6 @@
       cursor: pointer;
     }
 
-    /* نافذة تفاصيل المستخدم */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -235,7 +242,6 @@
       z-index: 2000;
     }
     .modal-backdrop.open { display: flex; }
-
     .details-frame {
       width: 100%;
       max-width: 520px;
@@ -262,7 +268,6 @@
     .info-lbl { color: rgba(186, 230, 253, 0.9); font-size: 0.92rem; }
     .status-active { color: #4ade80; }
     .status-banned { color: #f87171; }
-
     .transfers-title { margin: 12px 0 6px; text-align: right; font-size: 0.9rem; font-weight: 800; color: var(--cyan); }
     .transfers-box {
       padding: 12px;
@@ -272,7 +277,6 @@
       color: rgba(148, 163, 184, 0.9);
       font-size: 0.88rem;
     }
-
     .action-deck { margin-top: 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .deck-btn {
       padding: 13px 10px;
@@ -291,10 +295,8 @@
     .deck-charge { background: #39ff14; color: #061805; border: 2px solid #9eff8a; box-shadow: 0 0 16px rgba(57,255,20,0.45); }
     .deck-deactivate { background: #07090b; color: #ff4d4d; border: 2px solid #ff2a2a; box-shadow: 0 0 14px rgba(255,42,42,0.45); }
     .deck-recall { background: #ff9900; color: #160c00; border: 2px solid #ffc25c; box-shadow: 0 0 16px rgba(255,153,0,0.45); }
-
     .edit-box { margin-top: 12px; display: none; gap: 8px; flex-direction: column; }
     .edit-box.open { display: flex; }
-
     .msg { display: none; margin-top: 10px; font-size: 0.88rem; font-weight: 700; text-align: center; }
     .msg.err { display: block; color: #fca5a5; }
     .msg.ok { display: block; color: #86efac; }
@@ -302,30 +304,23 @@
 </head>
 <body>
 
-  <!-- واجهة الدخول -->
+  <!-- واجهة تسجيل الدخول: بوابة الوكلاء / دخول -->
   <div class="page active" id="loginView">
-    <header class="hud-header">
-      <div class="hud-left">
-        <span class="hud-agent">الوكيل: النسخة للبيع</span>
-        <span class="hud-balance">الرصيد: 0 ج.س</span>
-      </div>
-      <div class="hud-right">
-        <span class="hud-brand">بوابة ماكس</span>
-        <a class="mini-link" href="index.html">المدير</a>
-      </div>
-    </header>
-
-    <div class="main-wrap">
-      <div class="term-frame">
+    <div class="login-wrap">
+      <div class="term-frame login-card">
         <div class="term-bar">
-          <span>بوابة الوكلاء // دخول</span>
+          <span>بوابة الوكلاء / دخول</span>
           <span class="term-title">تسجيل الدخول</span>
         </div>
         <div class="term-body">
-          <div class="search-row">
-            <button type="button" class="search-icon-box" id="agentLoginBtn">↵</button>
-            <input type="text" id="agentLoginInput" class="term-input" placeholder="أدخل رقم حساب الوكيل" autocomplete="off" />
-          </div>
+          <label for="editionNameInput" class="field-label">اسم النسخة</label>
+          <input type="text" id="editionNameInput" class="term-input ar-input" value="ماكس 2025" autocomplete="off" />
+
+          <div class="field-gap"></div>
+
+          <label for="agentLoginInput" class="field-label">رقم الحساب</label>
+          <input type="text" id="agentLoginInput" class="term-input" placeholder="أدخل رقم حساب الوكيل" autocomplete="off" />
+
           <button type="button" class="neon-cta" id="agentLoginCta">دخول بوابة الوكلاء</button>
           <div class="msg" id="loginMsg"></div>
         </div>
@@ -337,15 +332,14 @@
   <div class="page" id="agentView">
     <header class="hud-header">
       <div class="hud-left">
-        <span class="hud-agent" id="hudAgentLabel">الوكيل: النسخة للبيع</span>
+        <span class="hud-agent" id="hudAgentLabel">الوكيل: -</span>
         <span class="hud-balance" id="hudBalance">الرصيد: 0 ج.س</span>
         <button type="button" class="bell-wrap" id="bellBtn" title="عدد العمليات">
           🔔 <span class="bell-badge" id="bellCount">0</span>
         </button>
       </div>
       <div class="hud-right">
-        <span class="hud-brand">بوابة ماكس</span>
-        <a class="mini-link" href="index.html">المدير</a>
+        <span class="hud-brand" id="hudEdition">ماكس 2025</span>
         <button type="button" class="mini-link danger" id="logoutBtn">خروج</button>
       </div>
     </header>
@@ -414,7 +408,7 @@
       </div>
 
       <div class="edit-box" id="editBox">
-        <input type="text" id="editUsernameInput" class="term-input" style="text-align:right;direction:rtl;" placeholder="اسم المستخدم الجديد" />
+        <input type="text" id="editUsernameInput" class="term-input ar-input" placeholder="اسم المستخدم الجديد" />
         <input type="text" id="editPasswordInput" class="term-input" placeholder="كلمة المرور الجديدة (اختياري)" />
         <button type="button" class="neon-cta" id="saveUserEditBtn">حفظ التعديل</button>
       </div>
@@ -432,7 +426,7 @@
       <div class="term-body">
         <input type="number" id="opAmount" class="term-input" step="0.01" min="0.01" placeholder="أدخل المبلغ" />
         <div style="height:8px;"></div>
-        <input type="text" id="opNote" class="term-input" style="text-align:right;direction:rtl;" placeholder="ملاحظة (اختياري)" />
+        <input type="text" id="opNote" class="term-input ar-input" placeholder="ملاحظة (اختياري)" />
         <div style="display:flex;gap:8px;margin-top:10px;">
           <button type="button" class="neon-cta" style="margin-top:0;" id="opSubmitBtn">تأكيد</button>
           <button type="button" class="mini-link" style="padding:0 14px;" id="opCancelBtn">إلغاء</button>
@@ -450,7 +444,7 @@
         <span class="term-title">حساب جديد</span>
       </div>
       <div class="term-body">
-        <input type="text" id="newUsername" class="term-input" style="text-align:right;direction:rtl;" placeholder="اسم المستخدم" />
+        <input type="text" id="newUsername" class="term-input ar-input" placeholder="اسم المستخدم" />
         <div style="height:8px;"></div>
         <input type="password" id="newPassword" class="term-input" placeholder="كلمة المرور" />
         <div style="display:flex;gap:8px;margin-top:10px;">
@@ -464,12 +458,13 @@
 
   <script>
     const API_URL = 'register.php';
-    const SAVED_AGENT_KEY = 'meka_saved_agent_account';
+    const SESSION_KEY = 'meka_agent_session_v1';
     const DEVICE_KEY = 'meka_device_id';
     const RECENT_KEY = 'meka_agent_recent_searches';
 
     let currentAgentAccount = '';
     let currentAgentBalance = 0;
+    let currentEdition = 'ماكس 2025';
     let opsCount = 0;
     let loadedAccount = '';
     let currentOp = 'deposit';
@@ -481,8 +476,20 @@
     };
     const fmt = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-    function syncHud() {
+    function saveSession(meta = {}) {
+      if (!currentAgentAccount) return;
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        account: currentAgentAccount,
+        edition: currentEdition,
+        username: meta.username || document.getElementById('hudAgentLabel').textContent.replace(/^الوكيل:\s*/, ''),
+        opsCount
+      }));
+    }
+
+    function syncHud(username = '') {
+      if (username) document.getElementById('hudAgentLabel').textContent = `الوكيل: ${username}`;
       document.getElementById('hudBalance').textContent = `الرصيد: ${fmt(currentAgentBalance)} ج.س`;
+      document.getElementById('hudEdition').textContent = currentEdition;
       document.getElementById('bellCount').textContent = String(opsCount);
       const locked = currentAgentBalance <= 0;
       document.querySelectorAll('.agent-lockable').forEach(el => el.disabled = locked);
@@ -518,27 +525,45 @@
       return data;
     }
 
-    document.getElementById('agentLoginInput').value = localStorage.getItem(SAVED_AGENT_KEY) || '';
     renderRecent();
 
-    async function doLogin() {
-      const acc = document.getElementById('agentLoginInput').value.trim();
+    async function doLogin(accFromSession = '', editionFromSession = '', silent = false) {
+      const edition = (editionFromSession || document.getElementById('editionNameInput').value.trim() || 'ماكس 2025');
+      const acc = (accFromSession || document.getElementById('agentLoginInput').value.trim());
       const msg = document.getElementById('loginMsg');
       msg.className = 'msg';
-      if (!acc) { msg.className = 'msg err'; msg.textContent = 'أدخل رقم الحساب'; return; }
+      if (!acc) {
+        if (!silent) { msg.className = 'msg err'; msg.textContent = 'أدخل رقم الحساب'; }
+        return;
+      }
       try {
         const data = await apiCall({ action: 'agent_login', account: acc, device_id: getDeviceId() });
         currentAgentAccount = data.account_number || acc;
         currentAgentBalance = Number(data.balance || 0);
-        localStorage.setItem(SAVED_AGENT_KEY, currentAgentAccount);
-        document.getElementById('hudAgentLabel').textContent = `الوكيل: ${data.username || 'النسخة للبيع'}`;
-        syncHud();
+        currentEdition = edition;
+        saveSession({ username: data.username || currentAgentAccount });
+        syncHud(data.username || currentAgentAccount);
         document.getElementById('loginView').classList.remove('active');
         document.getElementById('agentView').classList.add('active');
-      } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
+      } catch (e) {
+        if (!silent) { msg.className = 'msg err'; msg.textContent = e.message; }
+      }
     }
-    document.getElementById('agentLoginBtn').onclick = doLogin;
-    document.getElementById('agentLoginCta').onclick = doLogin;
+
+    document.getElementById('agentLoginCta').onclick = () => doLogin();
+    document.getElementById('agentLoginInput').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+        if (saved && saved.account) {
+          document.getElementById('editionNameInput').value = saved.edition || 'ماكس 2025';
+          document.getElementById('agentLoginInput').value = saved.account;
+          opsCount = Number(saved.opsCount || 0);
+          doLogin(saved.account, saved.edition || 'ماكس 2025', true);
+        }
+      } catch (_) {}
+    });
 
     async function runLookup(q) {
       const msg = document.getElementById('lookupMsg');
@@ -585,7 +610,7 @@
           username: document.getElementById('editUsernameInput').value.trim(),
           password: document.getElementById('editPasswordInput').value
         });
-        opsCount++; syncHud();
+        opsCount++; saveSession(); syncHud();
         msg.className = 'msg ok'; msg.textContent = res.message || 'تم الحفظ ✅';
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
     };
@@ -594,7 +619,7 @@
       const msg = document.getElementById('detailsMsg');
       try {
         const res = await apiCall({ action: 'ban', account_number: loadedAccount });
-        opsCount++; syncHud();
+        opsCount++; saveSession(); syncHud();
         msg.className = 'msg ok'; msg.textContent = res.message || 'تم التعطيل ✅';
         runLookup(loadedAccount);
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
@@ -621,7 +646,7 @@
         const res = await apiCall({ action: currentOp, account_number: loadedAccount, amount: amt, note });
         opsCount++;
         if (typeof res.agent_balance !== 'undefined') currentAgentBalance = Number(res.agent_balance);
-        syncHud();
+        saveSession(); syncHud();
         msg.className = 'msg ok'; msg.textContent = res.message || 'تم ✅';
         runLookup(loadedAccount);
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
@@ -640,13 +665,15 @@
       if (!u || !p) { msg.className = 'msg err'; msg.textContent = 'أدخل الاسم وكلمة المرور'; return; }
       try {
         const res = await apiCall({ action: 'register', username: u, password: p });
-        opsCount++; syncHud();
+        opsCount++; saveSession(); syncHud();
         msg.className = 'msg ok'; msg.textContent = `تم الإنشاء ✅ الحساب: ${res.account_number} | الرمز: ${res.password}`;
       } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
     };
 
     document.getElementById('logoutBtn').onclick = () => {
+      localStorage.removeItem(SESSION_KEY);
       currentAgentAccount = '';
+      opsCount = 0;
       document.getElementById('agentView').classList.remove('active');
       document.getElementById('loginView').classList.add('active');
     };
