@@ -68,7 +68,6 @@
 
     .type-vip { background: #fef3c7; color: #92400e; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
     .type-sup { background: #ede9fe; color: #5b21b6; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
-    .type-agent { background: #fce7f3; color: #9d174d; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
     .type-std { background: #e5e7eb; color: #374151; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
 
     .act-col { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -167,7 +166,6 @@
               <option value="all">الكل</option>
               <option value="client">عادي</option>
               <option value="vip">VIP مميز</option>
-              <option value="agent">وكيل</option>
               <option value="supervisor">مشرف</option>
             </select>
             <input type="text" class="search-input" id="searchInput" placeholder="بحث برقم الحساب أو الاسم..." />
@@ -187,7 +185,7 @@
 
       <section class="panel-box" id="sectionSupervisors" style="display:none;">
         <div class="toolbar">
-          <h3 style="margin:0;">الوكلاء والمشرفون</h3>
+          <h3 style="margin:0;">المشرفون</h3>
           <button type="button" class="h-btn h-add" id="openAssignBtn">+ تعيين مشرف جديد</button>
         </div>
         <div class="table-wrap">
@@ -219,7 +217,7 @@
   <div class="modal-backdrop" id="agentReportModal">
     <div class="modal-card wide">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;" id="repTitle">تفاصيل الوكيل والتقرير اليومي</h3>
+        <h3 style="margin:0;" id="repTitle">تفاصيل المشرف والتقرير اليومي</h3>
         <button type="button" class="m-cancel" style="flex:0;padding:6px 14px;" id="closeRepBtn">إغلاق</button>
       </div>
       <div id="repBody" style="margin-top:10px;">جاري التحميل...</div>
@@ -266,16 +264,12 @@
     function detectUserKind(u) {
       const role = String(u.role || '').toLowerCase().trim();
       const accType = String(u.account_type || '').toLowerCase().trim();
-      const acc = String(u.account_number || '').trim();
 
       if (role === 'vip' || accType === 'vip') {
         return { key: 'vip', label: 'VIP مميز', cls: 'type-vip' };
       }
       if (role === 'supervisor') {
         return { key: 'supervisor', label: 'مشرف', cls: 'type-sup' };
-      }
-      if (role === 'agent' || acc.startsWith('5') || acc.startsWith('6')) {
-        return { key: 'agent', label: 'وكيل', cls: 'type-agent' };
       }
       return { key: 'client', label: 'عادي', cls: 'type-std' };
     }
@@ -344,14 +338,14 @@
 
     async function loadSupervisors() {
       const d = await apiCall({ action: 'list_supervisors' });
-      const list = d.supervisors || [];
+      const list = (d.supervisors || []).filter(s => String(s.role || '').toLowerCase() === 'supervisor' || !String(s.role || '').trim());
       const tb = document.getElementById('supervisorsTable');
       tb.innerHTML = list.length ? list.map(s => `<tr>
         <td style="direction:ltr;text-align:right;">${esc(s.account_number)}</td>
         <td>${esc(s.username)}</td>
         <td style="direction:ltr;text-align:right;">${formatNum(s.balance)}</td>
         <td><button type="button" class="t-btn t-info" data-rep-acc="${esc(s.account_number)}">عرض التفاصيل</button></td>
-      </tr>`).join('') : '<tr><td colspan="4">لا يوجد وكلاء</td></tr>';
+      </tr>`).join('') : '<tr><td colspan="4">لا يوجد مشرفون</td></tr>';
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -375,12 +369,12 @@
         const renderList = (arr, tpl) => arr.length ? `<ul style="margin:0;padding-right:18px;">${arr.map(tpl).join('')}</ul>` : '<div style="color:#6b7280;">لا يوجد اليوم</div>';
         body.innerHTML = `
           <div style="display:flex;gap:12px;flex-wrap:wrap;font-weight:800;">
-            <span>الوكيل: ${esc(d.agent.username)} (${esc(d.agent.account_number)})</span>
+            <span>المشرف: ${esc(d.agent.username)} (${esc(d.agent.account_number)})</span>
             <span>الرصيد الحالي: ${formatNum(d.agent.balance)}</span>
             <span>إجمالي الشحن اليوم: ${formatNum(sum.total_deposits_today)}</span>
           </div>
           <div class="report-sec"><h4>الحسابات المفتوحة اليوم (${sum.opened_count || 0})</h4>${renderList(d.opened_accounts || [], x => `<li>رقم: <strong>${esc(x.target_account)}</strong> | الاسم: ${esc(x.target_name)} | كلمة المرور: <strong>${esc(x.target_password || '—')}</strong></li>`)}</div>
-          <div class="report-sec"><h4>الشحن اليومي (${sum.deposits_count || 0})</h4>${renderList(d.deposits || [], x => `<li>من حساب الوكيل إلى <strong>${esc(x.target_account)}</strong> | المبلغ: <strong>${formatNum(x.amount)}</strong></li>`)}</div>
+          <div class="report-sec"><h4>الشحن اليومي (${sum.deposits_count || 0})</h4>${renderList(d.deposits || [], x => `<li>إلى <strong>${esc(x.target_account)}</strong> | المبلغ: <strong>${formatNum(x.amount)}</strong></li>`)}</div>
           <div class="report-sec"><h4>الحظر (${sum.bans_count || 0}) / فك الحظر (${sum.unbans_count || 0}) / الحذف (${sum.deletes_count || 0}) / فك الارتباط (${sum.unbinds_count || 0})</h4>
             ${renderList([...(d.bans||[]), ...(d.unbans||[]), ...(d.deletes||[]), ...(d.unbinds||[]), ...(d.others||[])], x => `<li>${esc(x.details || x.action_type)} — الحساب: <strong>${esc(x.target_account)}</strong></li>`)}
           </div>
