@@ -344,7 +344,7 @@ $data = json_decode((string)$rawInput, true);
 if (!is_array($data)) $data = $_POST;
 
 $allowedActions = [
-    'register','admin_create_user','send_otp','admin_login','admin_logout',
+    'register','admin_create_user','create_vip_account','send_otp','admin_login','admin_logout',
     'admin_stats','list_users','delete_user','update_user','deposit','withdraw','search',
     'ban','unban','unbind_device','assign_supervisor','list_supervisors','agent_report',
     'list_transactions','user_transfers','agent_login',
@@ -355,6 +355,10 @@ $action = strtolower(trim((string)($data['action'] ?? 'register')));
 if (!in_array($action, $allowedActions, true)) $action = 'register';
 
 try {
+    if (!isset($pdo) || !($pdo instanceof PDO)) {
+        send_json(['status' => 'error', 'success' => false, 'message' => 'فشل الاتصال بقاعدة البيانات.'], 500);
+    }
+
     $columns = getUsersColumns($pdo);
     $balanceCol = detectBalanceColumn($columns);
     $nameColumn = in_array('username', $columns, true) ? 'username' : 'full_name';
@@ -803,6 +807,78 @@ try {
         send_json(['status' => 'success', 'success' => true, 'supervisors' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     }
 
+    if ($action === 'create_vip_account') {
+        requireAdminAuth($data);
+
+        $username = trim((string)($data['username'] ?? ''));
+        $accountNumber = preg_replace('/\s+/', '', trim((string)($data['account_number'] ?? '')));
+        $password = (string)($data['password'] ?? '');
+
+        if ($username === '' || $accountNumber === '' || $password === '') {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'يرجى إدخال اسم المستخدم ورقم الحساب وكلمة المرور.'], 400);
+        }
+        if (!preg_match('/^[A-Za-z0-9_-]{3,20}$/', $accountNumber)) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'رقم الحساب يجب أن يكون من 3 إلى 20 خانة (أرقام أو حروف إنجليزية).'], 400);
+        }
+        if (mb_strlen($password) < 4) {
+            send_json(['status' => 'error', 'success' => false, 'message' => 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'], 400);
+        }
+
+        $checkStmt = $pdo->prepare("SELECT id, account_number, {$nameColumn} AS username FROM users WHERE account_number = :acc OR LOWER({$nameColumn}) = LOWER(:user) LIMIT 1");
+        $checkStmt->execute([':acc' => $accountNumber, ':user' => $username]);
+        $existing = $checkStmt->fetch(PDO::FETCH_ASSOC);
+        if ($existing) {
+            $msg = ($existing['account_number'] === $accountNumber)
+                ? 'رقم الحساب مستخدم مسبقاً، اختر رقماً آخر.'
+                : 'اسم المستخدم مستخدم مسبقاً.';
+            send_json(['status' => 'duplicate', 'success' => false, 'message' => $msg], 409);
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        $referenceNumber = generateReferenceNumber($accountNumber);
+        $fullAccountNumber = $accountNumber . '0001';
+        $initialBalance = isset($data['balance']) && is_numeric($data['balance']) ? round((float)$data['balance'], 2) : INITIAL_ACCOUNT_BALANCE;
+
+        $insertCols = ['account_number', $nameColumn, $passColumn];
+        $params = [':account_number' => $accountNumber, ':username' => $username, ':password_hash' => $passwordHash];
+        $optionalMap = [
+            'full_name' => [':full_name', $username],
+            'password' => [':password', $passwordHash],
+            'plain_password' => [':plain_password', $password],
+            'account_type' => [':account_type', 'vip'],
+            'reference_number' => [':reference_number', $referenceNumber],
+            'full_account_number' => [':full_account_number', $fullAccountNumber],
+            'balance' => [':balance', $initialBalance],
+            'account_balance' => [':account_balance', $initialBalance],
+            'status' => [':status', 'active'],
+            'role' => [':role', 'vip'],
+            'welcome_message' => [':welcome_message', 'أهلاً بك في حساب VIP المميز!'],
+        ];
+        foreach ($optionalMap as $col => [$ph, $val]) {
+            if ($col === $nameColumn || $col === $passColumn) continue;
+            if (in_array($col, $columns, true)) { $insertCols[] = $col; $params[$ph] = $val; }
+        }
+        $placeholders = array_map(fn($col) => $col === $nameColumn ? ':username' : ($col === $passColumn ? ':password_hash' : ':' . $col), $insertCols);
+
+        $pdo->beginTransaction();
+        $sql = sprintf("INSERT INTO users (%s) VALUES (%s) RETURNING id, account_number, %s AS username", implode(', ', $insertCols), implode(', ', $placeholders), $nameColumn);
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        $pdo->commit();
+
+        send_json([
+            'status' => 'success',
+            'success' => true,
+            'message' => 'تم إنشاء حساب مميز بنجاح',
+            'account_number' => $user['account_number'],
+            'username' => $user['username'],
+            'account_type' => 'vip',
+            'role' => 'vip',
+            'balance' => $initialBalance,
+        ], 201);
+    }
+
     if ($action === 'register' || $action === 'send_otp' || $action === 'admin_create_user') {
         $agentAuth = verifyAgentSession($pdo, $columns, $nameColumn, $balanceCol, $data);
         $isPrivileged = isAdminAuthenticated($data) || ($agentAuth !== null);
@@ -821,11 +897,24 @@ try {
         }
 
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-        do {
-            $accountNumber = (string)random_int(1000000, 9999999);
+        $customAccount = preg_replace('/\s+/', '', trim((string)($data['account_number'] ?? '')));
+        if ($action === 'admin_create_user' && isAdminAuthenticated($data) && $customAccount !== '') {
+            if (!preg_match('/^[A-Za-z0-9_-]{3,20}$/', $customAccount)) {
+                send_json(['status' => 'error', 'success' => false, 'message' => 'رقم الحساب غير صالح.'], 400);
+            }
             $checkAcc = $pdo->prepare("SELECT id FROM users WHERE account_number = :acc LIMIT 1");
-            $checkAcc->execute([':acc' => $accountNumber]);
-        } while ($checkAcc->fetch());
+            $checkAcc->execute([':acc' => $customAccount]);
+            if ($checkAcc->fetch()) {
+                send_json(['status' => 'duplicate', 'success' => false, 'message' => 'رقم الحساب مستخدم مسبقاً.'], 409);
+            }
+            $accountNumber = $customAccount;
+        } else {
+            do {
+                $accountNumber = (string)random_int(1000000, 9999999);
+                $checkAcc = $pdo->prepare("SELECT id FROM users WHERE account_number = :acc LIMIT 1");
+                $checkAcc->execute([':acc' => $accountNumber]);
+            } while ($checkAcc->fetch());
+        }
         $referenceNumber = generateReferenceNumber($accountNumber);
         $fullAccountNumber = $accountNumber . '0001';
         $initialBalance = INITIAL_ACCOUNT_BALANCE;
@@ -864,6 +953,9 @@ try {
 
     send_json(['status' => 'error', 'success' => false, 'message' => 'إجراء غير مدعوم.'], 400);
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) $pdo->rollBack();
-    send_json(['status' => 'error', 'success' => false, 'message' => 'حدث خطأ أثناء تنفيذ العملية.', 'debug' => $e->getMessage()], 500);
+    if (isset($pdo) && ($pdo instanceof PDO) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log('register/api error: ' . $e->getMessage());
+    send_json(['status' => 'error', 'success' => false, 'message' => 'حدث خطأ أثناء تنفيذ العملية.'], 500);
 }
