@@ -53,23 +53,29 @@
 
     .panel-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; }
     .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .search-group { display: flex; gap: 8px; flex: 1; min-width: 240px; }
-    .search-input { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d5db; background: #f9fafb; color: #111827; font-weight: 700; outline: none; }
+    .search-group { display: flex; gap: 8px; flex: 1; min-width: 240px; flex-wrap: wrap; }
+    .search-input, .filter-select { padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d5db; background: #f9fafb; color: #111827; font-weight: 700; outline: none; }
+    .search-input { flex: 1; min-width: 180px; }
 
     .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; }
-    table { width: 100%; border-collapse: collapse; min-width: 840px; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; min-width: 860px; font-size: 0.85rem; }
     th, td { padding: 11px 10px; border-bottom: 1px solid #e5e7eb; text-align: right; color: #111827; }
     th { background: #f8fafc; color: #374151; font-weight: 800; }
 
     .status-pill { padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800; }
     .st-active { background: #dcfce7; color: #166534; }
     .st-banned { background: #fee2e2; color: #991b1b; }
+
     .type-vip { background: #fef3c7; color: #92400e; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
+    .type-sup { background: #ede9fe; color: #5b21b6; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
+    .type-agent { background: #fce7f3; color: #9d174d; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
     .type-std { background: #e5e7eb; color: #374151; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
+
     .act-col { display: flex; gap: 5px; flex-wrap: wrap; }
     .t-btn { border: none; border-radius: 7px; padding: 6px 9px; font-size: 0.76rem; font-weight: 800; cursor: pointer; }
     .t-edit { background: #f59e0b; color: #111827; }
     .t-add { background: #10b981; color: #fff; }
+    .t-unbind { background: #3b82f6; color: #fff; }
     .t-ban { background: #ef4444; color: #fff; }
     .t-unban { background: #22c55e; color: #052e0b; }
     .t-del { background: #7f1d1d; color: #fff; }
@@ -157,6 +163,13 @@
         <div class="toolbar">
           <h3 style="margin:0;">قائمة الحسابات</h3>
           <div class="search-group">
+            <select class="filter-select" id="typeFilter">
+              <option value="all">الكل</option>
+              <option value="client">عادي</option>
+              <option value="vip">VIP مميز</option>
+              <option value="agent">وكيل</option>
+              <option value="supervisor">مشرف</option>
+            </select>
             <input type="text" class="search-input" id="searchInput" placeholder="بحث برقم الحساب أو الاسم..." />
             <button type="button" class="h-btn h-add" id="searchBtn">بحث</button>
             <button type="button" class="h-btn h-danger" id="refreshBtn">تحديث</button>
@@ -250,6 +263,23 @@
       const b = document.getElementById('topToggleFreeBtn'); b.textContent = txt; b.className = `h-btn ${currentFreeMode ? 'h-free-on' : 'h-free-off'}`;
     };
 
+    function detectUserKind(u) {
+      const role = String(u.role || '').toLowerCase().trim();
+      const accType = String(u.account_type || '').toLowerCase().trim();
+      const acc = String(u.account_number || '').trim();
+
+      if (role === 'vip' || accType === 'vip') {
+        return { key: 'vip', label: 'VIP مميز', cls: 'type-vip' };
+      }
+      if (role === 'supervisor') {
+        return { key: 'supervisor', label: 'مشرف', cls: 'type-sup' };
+      }
+      if (role === 'agent' || acc.startsWith('5') || acc.startsWith('6')) {
+        return { key: 'agent', label: 'وكيل', cls: 'type-agent' };
+      }
+      return { key: 'client', label: 'عادي', cls: 'type-std' };
+    }
+
     async function apiCall(payload) {
       const body = { ...payload };
       if (adminPassCache) body.admin_password = adminPassCache;
@@ -281,28 +311,35 @@
       currentFreeMode = Boolean(d.free_mode); syncFree();
     }
 
-    async function loadUsers(search = '') {
-      const d = await apiCall({ action: 'list_users', search });
-      cachedUsers = d.users || [];
+    function renderUsersTable() {
+      const filterVal = document.getElementById('typeFilter').value;
+      const filtered = cachedUsers.filter(u => filterVal === 'all' || detectUserKind(u).key === filterVal);
       const tb = document.getElementById('usersTable');
-      tb.innerHTML = cachedUsers.length ? cachedUsers.map(u => {
+      tb.innerHTML = filtered.length ? filtered.map(u => {
         const banned = u.status === 'banned', acc = esc(u.account_number);
-        const isVip = String(u.role || '').toLowerCase() === 'vip' || String(u.account_type || '').toLowerCase() === 'vip';
+        const kind = detectUserKind(u);
         return `<tr>
           <td style="direction:ltr;text-align:right;">${acc}</td>
           <td>${esc(u.username)}</td>
-          <td><span class="${isVip ? 'type-vip' : 'type-std'}">${isVip ? 'VIP مميز' : 'عادي'}</span></td>
+          <td><span class="${kind.cls}">${kind.label}</span></td>
           <td style="direction:ltr;text-align:right;">${esc(u.plain_password || '—')}</td>
           <td style="direction:ltr;text-align:right;">${formatNum(u.balance)}</td>
           <td><span class="status-pill ${banned ? 'st-banned' : 'st-active'}">${banned ? 'محظور' : 'نشط'}</span></td>
           <td><div class="act-col">
             <button type="button" class="t-btn t-add" data-act="deposit" data-acc="${acc}">+ رصيد</button>
             <button type="button" class="t-btn t-edit" data-act="edit" data-acc="${acc}" data-user="${esc(u.username)}">تعديل</button>
+            <button type="button" class="t-btn t-unbind" data-act="unbind_device" data-acc="${acc}">فك ربط جهاز 📱</button>
             <button type="button" class="t-btn ${banned ? 't-unban' : 't-ban'}" data-act="${banned ? 'unban' : 'ban'}" data-acc="${acc}">${banned ? 'فك حظر' : 'حظر'}</button>
             <button type="button" class="t-btn t-del" data-act="delete_user" data-acc="${acc}">حذف</button>
           </div></td>
         </tr>`;
-      }).join('') : '<tr><td colspan="7">لا يوجد مستخدمون</td></tr>';
+      }).join('') : '<tr><td colspan="7">لا يوجد مستخدمون مطابقون</td></tr>';
+    }
+
+    async function loadUsers(search = '') {
+      const d = await apiCall({ action: 'list_users', search });
+      cachedUsers = d.users || [];
+      renderUsersTable();
     }
 
     async function loadSupervisors() {
@@ -317,16 +354,15 @@
       </tr>`).join('') : '<tr><td colspan="4">لا يوجد وكلاء</td></tr>';
     }
 
-    // استعادة الجلسة تلقائياً عند تحديث الصفحة
     window.addEventListener('DOMContentLoaded', async () => {
       try {
         await apiCall({ action: 'admin_stats' });
         showAdminPanel();
         await Promise.all([loadStats(), loadUsers(), loadSupervisors()]);
-      } catch (_) {
-        // تبقى صفحة الدخول ظاهرة فقط إذا لم تكن هناك جلسة فعالة
-      }
+      } catch (_) {}
     });
+
+    document.getElementById('typeFilter').onchange = renderUsersTable;
 
     document.getElementById('supervisorsTable').onclick = async e => {
       const btn = e.target.closest('button[data-rep-acc]'); if (!btn) return;
@@ -401,11 +437,11 @@
       const act = b.dataset.act, acc = b.dataset.acc;
       if (act === 'deposit') { currentOp = 'deposit'; document.getElementById('opTitle').textContent = 'شحن رصيد'; document.getElementById('opAccount').value = acc; document.getElementById('opAmount').value = ''; document.getElementById('opNote').value = ''; document.getElementById('opMsg').className = 'msg'; document.getElementById('opModal').classList.add('open'); return; }
       if (act === 'edit') { document.getElementById('editAcc').value = acc; document.getElementById('editUser').value = b.dataset.user || ''; document.getElementById('editPass').value = ''; document.getElementById('editMsg').className = 'msg'; document.getElementById('editModal').classList.add('open'); return; }
+      if (act === 'unbind_device' && !confirm(`فك ربط الجهاز عن الحساب ${acc}؟`)) return;
       if (act === 'delete_user' && !confirm(`حذف الحساب ${acc} نهائياً؟`)) return;
-      try { const r = await apiCall({ action: act, account_number: acc }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } catch (err) { setAlert('error', err.message); }
+      try { const r = await apiCall({ action: act, account_number: acc }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers(document.getElementById('searchInput').value.trim())]); } catch (err) { setAlert('error', err.message); }
     };
 
-    // إنشاء حساب مميز برقم حساب من اختيار المدير
     document.getElementById('topVipBtn').onclick = () => {
       document.getElementById('vipUser').value = '';
       document.getElementById('vipAccount').value = '';
@@ -454,7 +490,7 @@
     document.getElementById('topResetBtn').onclick = async () => { if (confirm('تصفير الأرصدة؟')) { const r = await apiCall({ action: 'bulk_reset_balance' }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } };
     document.getElementById('topUnbindBtn').onclick = async () => { if (confirm('فك ربط الأجهزة؟')) { const r = await apiCall({ action: 'bulk_unbind_device' }); setAlert('success', r.message); } };
     document.getElementById('topBulkDeleteBtn').onclick = async () => { if (confirm('حذف جميع المستخدمين العاديين؟')) { const r = await apiCall({ action: 'bulk_delete_users' }); setAlert('success', r.message); await Promise.all([loadStats(), loadUsers()]); } };
-    document.getElementById('topExportBtn').onclick = () => { const rows = [['account_number','username','plain_password','balance','status'], ...cachedUsers.map(u => [u.account_number, u.username, u.plain_password || '', u.balance, u.status])]; const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'users_export.csv'; a.click(); };
+    document.getElementById('topExportBtn').onclick = () => { const rows = [['account_number','username','type','plain_password','balance','status'], ...cachedUsers.map(u => [u.account_number, u.username, detectUserKind(u).label, u.plain_password || '', u.balance, u.status])]; const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'users_export.csv'; a.click(); };
     document.getElementById('logoutBtn').onclick = async () => { if (!confirm('تسجيل الخروج؟')) return; try { await apiCall({ action: 'admin_logout' }); } catch (_) {} location.reload(); };
   </script>
 </body>
